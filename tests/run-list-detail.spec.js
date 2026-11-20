@@ -22,6 +22,52 @@ async function safeEval(page, fn, arg) {
 }
 
 test.describe('Run list summary + detail Get-by-id', () => {
+  test('inspects and downloads the same retained capture in both themes', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    await page.goto('/');
+    await page.locator('#signal-type .pill-all').click();
+    await page.locator('#trace-count').fill('2');
+    await page.locator('#rate').fill('0');
+
+    const newRun = page.waitForResponse(response =>
+      isExactListRunsUrl(response.url()) && response.request().method() === 'POST'
+    );
+    await page.locator('#run-btn').click();
+    const response = await newRun;
+    expect(response.ok()).toBeTruthy();
+    const { id } = await response.json();
+    expect(id).toMatch(/^run-\d+$/);
+    await page.locator(`.run-card.completed[data-run-id="${id}"]`).click();
+
+    const detail = page.locator('#detail-section');
+    await expect(detail.locator('#detail-id')).toHaveText(id);
+    for (const colorScheme of ['dark', 'light']) {
+      await page.emulateMedia({ colorScheme });
+      await detail.locator('.detail-tab[data-tab="traces"]').click();
+      await expect(detail.locator('pre')).toContainText('resourceSpans');
+
+      await detail.locator('.detail-tab[data-tab="logs"]').press('Enter');
+      await detail.locator('tr[data-log-idx="0"]').click();
+      await expect(detail.locator('#log-detail-0 pre')).toBeVisible();
+      const logDownload = detail.getByRole('link', { name: /download.*json/i });
+      await expect(logDownload).toHaveAttribute('href', `/api/runs/${id}/download?signal=logs&format=json`);
+      const downloadEvent = page.waitForEvent('download');
+      await logDownload.click();
+      const download = await downloadEvent;
+      expect(await download.failure()).toBeNull();
+      expect(download.suggestedFilename()).toMatch(/\.json$/);
+
+      await detail.locator('.detail-tab[data-tab="metrics"]').click();
+      await expect(detail.getByRole('columnheader', { name: 'Value(s)' })).toBeVisible();
+      await expect(detail.locator('tbody tr').first()).toBeVisible();
+      await expect(detail.getByRole('link', { name: /download.*json/i })).toHaveAttribute(
+        'href', `/api/runs/${id}/download?signal=metrics&format=json`
+      );
+    }
+    expect(pageErrors).toEqual([]);
+  });
+
   test('list omits payloads; detail Get-by-id works; idle poll stops', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('#run-btn')).toBeVisible();
