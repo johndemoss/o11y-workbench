@@ -124,7 +124,7 @@ section h2 { font-size: 16px; font-weight: 600; color: #f1f5f9; margin-bottom: 1
   .log-detail { display: none; }
   .log-detail.open { display: table-row; }
   .log-detail pre { white-space: pre-wrap; max-height: 300px; }
-  .log-detail-time { display: none; }
+  .log-detail-time, .metric-context { display: none; }
 
   @media (max-width: 42rem) {
     .log-records { min-width: 0; }
@@ -133,6 +133,12 @@ section h2 { font-size: 16px; font-weight: 600; color: #f1f5f9; margin-bottom: 1
     .log-records .log-body { white-space: normal; overflow-wrap: anywhere; }
     .log-records .log-row:not(.expanded) .log-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
     .log-detail-time { display: block; margin-bottom: 0.5rem; }
+    .metric-series { min-width: 0; table-layout: fixed; }
+    .metric-series :is(th, td):is(:first-child, :last-child) { display: none; }
+    .metric-series th:nth-child(2) { width: 43%; }
+    .metric-series td { white-space: normal; overflow-wrap: anywhere; }
+    .metric-context { display: flex; flex-direction: column; align-items: start; gap: 0.25rem; margin-top: 0.25rem; }
+    .metric-context .measurement { white-space: normal; }
   }
   .attr-list { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin-top: 0.5rem; }
   .severity-tag, .metric-type { display: inline-block; padding: 0 0.5rem; border-radius: 6px; background: var(--wb-panel); color: var(--wb-muted); font-weight: 600; }

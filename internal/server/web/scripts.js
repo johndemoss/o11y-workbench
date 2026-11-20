@@ -1478,6 +1478,17 @@ function toggleLogDetail(row, idx) {
   }
 }
 
+// OTLP JSON normally carries uint64 counts as decimal strings.
+function histogramCount(points) {
+  let total = 0n;
+  for (const point of points) {
+    const count = point.count ?? 0;
+    if (!(typeof count === 'string' && /^\d+$/.test(count)) && !(Number.isSafeInteger(count) && count >= 0)) return '?';
+    total += BigInt(count);
+  }
+  return total.toString();
+}
+
 function renderMetricTable(metricData) {
   let metrics;
   try {
@@ -1502,22 +1513,25 @@ function renderMetricTable(metricData) {
       else if (m.sum) { type = 'sum'; dataPoints = m.sum.dataPoints || []; }
       else if (m.histogram) { type = 'histogram'; dataPoints = m.histogram.dataPoints || []; }
 
+      const typeBadge = '<span class="metric-type">' + type.toUpperCase() + '</span>';
+      const ts = dataPoints.length > 0 && dataPoints[0].timeUnixNano
+        ? new Date(Number(dataPoints[0].timeUnixNano) / 1e6).toLocaleTimeString()
+        : '-';
       bodyHtml += '<tr>';
-      bodyHtml += '<td><span class="metric-type">' + type.toUpperCase() + '</span></td>';
+      bodyHtml += '<td>' + typeBadge + '</td>';
       bodyHtml += '<td><strong>' + escapeHtml(m.name || '') + '</strong>';
       if (m.description) {
         bodyHtml += '<br><span class="detail-muted">' + escapeHtml(m.description) + '</span>';
       }
-      bodyHtml += '</td>';
+      bodyHtml += '<span class="metric-context">' + typeBadge + '<span class="measurement" aria-label="Timestamp">' + ts + '</span></span></td>';
       bodyHtml += '<td class="measurement">';
 
       if (type === 'histogram') {
-        var hCount = 0, hSum = 0;
+        var hSum = 0;
         dataPoints.forEach(function(dp) {
-          hCount += dp.count || 0;
           hSum += dp.sum || 0;
         });
-        bodyHtml += 'count: ' + hCount + ', sum: ' + hSum;
+        bodyHtml += 'count: ' + histogramCount(dataPoints) + ', sum: ' + hSum;
         if (dataPoints.length > 0 && dataPoints[0].bucketCounts) {
           bodyHtml += '<br>buckets: [' + dataPoints[0].bucketCounts.join(', ') + ']';
         }
@@ -1533,9 +1547,6 @@ function renderMetricTable(metricData) {
       }
 
       bodyHtml += '</td>';
-      var ts = dataPoints.length > 0 && dataPoints[0].timeUnixNano
-        ? new Date(Number(dataPoints[0].timeUnixNano) / 1e6).toLocaleTimeString()
-        : '-';
       bodyHtml += '<td class="measurement">' + ts + '</td>';
       bodyHtml += '</tr>';
     });
@@ -1546,7 +1557,7 @@ function renderMetricTable(metricData) {
     { label: 'Name' },
     { label: 'Value(s)' },
     { label: 'Timestamp', width: '140px' }
-  ], bodyHtml);
+  ], bodyHtml, 'metric-series');
 }
 
 function escapeHtml(s) {
