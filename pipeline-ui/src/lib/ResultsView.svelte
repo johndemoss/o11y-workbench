@@ -272,7 +272,7 @@
       {:else if !result}
         No execution evidence
       {:else if stale}
-        Draft changed · results out of date
+        Input or configuration changed · results out of date
       {:else}
         Executed · evidence current
       {/if}
@@ -286,7 +286,7 @@
   {:else}
     {#if stale}
       <div class="status warn" role="status">
-        Configuration edits do not produce new runtime results. Re-execute to refresh evidence.
+        These results still show the previous execution. Re-execute to refresh evidence.
       </div>
     {/if}
 
