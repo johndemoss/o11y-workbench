@@ -42,10 +42,14 @@ test.describe('Run list summary + detail Get-by-id', () => {
       new URL(response.url()).pathname === `/api/runs/${id}` && response.request().method() === 'GET'
     );
     await page.locator(`.run-card.completed[data-run-id="${id}"]`).click();
-    const { log_data } = await (await runDetail).json();
+    const { log_data, metric_data } = await (await runDetail).json();
     const [firstLog] = log_data.resourceLogs[0].scopeLogs[0].logRecords;
     const { message } = JSON.parse(firstLog.body.stringValue);
     expect(message).toBeTruthy();
+    const metrics = metric_data.resourceMetrics.flatMap(r => r.scopeMetrics.flatMap(s => s.metrics));
+    const histogramIndex = metrics.findIndex(m => m.histogram);
+    expect(histogramIndex).toBeGreaterThanOrEqual(0);
+    const histogramCount = metrics[histogramIndex].histogram.dataPoints.reduce((total, p) => total + BigInt(p.count), 0n);
 
     const detail = page.locator('#detail-section');
     const desktop = page.viewportSize();
@@ -90,11 +94,18 @@ test.describe('Run list summary + detail Get-by-id', () => {
       expect(download.suggestedFilename()).toMatch(/\.json$/);
 
       await detail.locator('.detail-tab[data-tab="metrics"]').click();
-      await expect(detail.getByRole('columnheader', { name: 'Value(s)' })).toBeVisible();
-      await expect(detail.locator('tbody tr').first()).toBeVisible();
+      const metricTable = detail.getByRole('region', { name: 'Metric series' });
+      await expect(metricTable.getByRole('columnheader', { name: 'Value(s)' })).toBeVisible();
+      await expect(metricTable.getByRole('columnheader', { name: 'Timestamp' })).toBeVisible();
+      await page.setViewportSize({ width: 390, height: desktop.height });
+      const histogramRow = metricTable.locator('tbody tr').nth(histogramIndex);
+      const count = histogramRow.getByText(new RegExp(`count:\\s+${histogramCount}\\b`, 'i'));
+      await expect(count).toBeVisible();
+      expect(await metricTable.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       await expect(detail.getByRole('link', { name: /download.*json/i })).toHaveAttribute(
         'href', `/api/runs/${id}/download?signal=metrics&format=json`
       );
+      await page.setViewportSize(desktop);
     }
     expect(pageErrors).toEqual([]);
   });
