@@ -48,6 +48,7 @@ test.describe('Run list summary + detail Get-by-id', () => {
     expect(message).toBeTruthy();
 
     const detail = page.locator('#detail-section');
+    const desktop = page.viewportSize();
     await expect(detail.locator('#detail-id')).toHaveText(id);
     for (const colorScheme of ['dark', 'light']) {
       await page.emulateMedia({ colorScheme });
@@ -58,12 +59,24 @@ test.describe('Run list summary + detail Get-by-id', () => {
       await logs.press('Enter');
       await expect(logs).toBeFocused();
       await expect(logs).toHaveAttribute('aria-pressed', 'true');
+      const logTable = detail.getByRole('region', { name: 'Log records' });
+      const timestampColumn = logTable.getByRole('columnheader', { name: 'Timestamp' });
+      await expect(timestampColumn).toBeVisible();
+      await page.setViewportSize({ width: 390, height: desktop.height });
+      await expect(timestampColumn).toBeHidden();
       const logRecord = detail.locator('tr[data-log-idx="0"] .log-body');
       await expect(logRecord).toHaveText(message);
+      expect(await logTable.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       await logRecord.press('Space');
-      const rawLog = detail.locator('#log-detail-0 pre');
+      await expect(logRecord).toBeFocused();
+      const expandedLog = detail.locator('#log-detail-0');
+      await expect(expandedLog.locator('.log-detail-time')).toContainText('Timestamp:');
+      await expect(expandedLog.locator('.log-detail-time')).toBeVisible();
+      const rawLog = expandedLog.locator('pre');
       await expect(rawLog).toBeVisible();
-      expect(JSON.parse(await rawLog.textContent()).body).toEqual(firstLog.body);
+      expect(JSON.parse(await rawLog.textContent())).toEqual(firstLog);
+      expect(await logTable.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await page.setViewportSize(desktop);
       const logDownload = detail.getByRole('link', { name: /download.*json/i });
       await expect(logDownload).toHaveAttribute('href', `/api/runs/${id}/download?signal=logs&format=json`);
       const downloadEvent = page.waitForEvent('download');
