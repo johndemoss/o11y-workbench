@@ -45,28 +45,21 @@
 </script>
 
 <div class="stage-diff">
-  <button class="diff-toggle" onclick={toggleExpanded}>
-    <span class="expand-icon">{expanded ? '▾' : '▸'}</span>
-    <span>Show Diff</span>
-    <span class="diff-counts">
-      <span class="count-added">+{stageDiff.added.length}</span>
-      <span class="count-removed">-{stageDiff.removed.length}</span>
-      <span class="count-modified">~{stageDiff.modified.length}</span>
-    </span>
+  <button class="diff-toggle" aria-expanded={expanded} onclick={toggleExpanded}>
+    <span aria-hidden="true">{expanded ? '▾' : '▸'}</span> Inspect record changes
   </button>
   {#if expanded}
     <div class="diff-content">
       <div class="diff-view-toggle">
         <span>{stageDiff.signal}: {stageDiff.input_count} → {stageDiff.output_count} records</span>
-        <button class:active={diffView === 'inline'} onclick={onToggleView}>Inline</button>
-        <button class:active={diffView === 'unified'} onclick={onToggleView}>Unified Diff</button>
+        <button aria-pressed={diffView === 'inline'} onclick={() => diffView !== 'inline' && onToggleView()}>Inline</button>
+        <button aria-pressed={diffView === 'unified'} onclick={() => diffView !== 'unified' && onToggleView()}>Unified diff</button>
       </div>
 
       {#if diffView === 'inline'}
         {#each stageDiff.modified.slice(modifiedPage * pageSize, (modifiedPage + 1) * pageSize) as span}
           <div class="diff-item diff-modified">
-            <span class="diff-badge">MODIFIED</span>
-            <code class="diff-span-id">{span.id}</code>{#if span.name} <span>{span.name}</span>{/if}
+            <div><span class="diff-badge">Modified</span> {span.name ?? ''}</div>
             {#if span.changes && span.changes.length > 0}
               <div class="diff-changes">
                 {#each span.changes as change}
@@ -88,6 +81,7 @@
                 {/each}
               </div>
             {/if}
+            <code class="diff-span-id">{span.id}</code>
           </div>
         {/each}
         {#if stageDiff.modified.length > pageSize}
@@ -99,8 +93,8 @@
         {/if}
         {#each stageDiff.added.slice(addedPage * pageSize, (addedPage + 1) * pageSize) as span}
           <div class="diff-item diff-added">
-            <span class="diff-badge">ADDED</span>
-            <code class="diff-span-id">{span.id}</code>{#if span.name} <span>{span.name}</span>{/if}
+            <div><span class="diff-badge">Added</span> {span.name ?? ''}</div>
+            <code class="diff-span-id">{span.id}</code>
             {#if span.after !== undefined}<pre>{JSON.stringify(span.after, null, 2)}</pre>{/if}
           </div>
         {/each}
@@ -113,8 +107,8 @@
         {/if}
         {#each stageDiff.removed.slice(removedPage * pageSize, (removedPage + 1) * pageSize) as span}
           <div class="diff-item diff-removed">
-            <span class="diff-badge">REMOVED</span>
-            <code class="diff-span-id">{span.id}</code>{#if span.name} <span>{span.name}</span>{/if}
+            <div><span class="diff-badge">Removed</span> {span.name ?? ''}</div>
+            <code class="diff-span-id">{span.id}</code>
             {#if span.before !== undefined}<pre>{JSON.stringify(span.before, null, 2)}</pre>{/if}
           </div>
         {/each}
@@ -157,9 +151,8 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    width: 100%;
-    padding: 0.375rem 0.5rem;
-    border: none;
+    padding: 0.375rem 0.75rem;
+    border: 1px solid var(--control-border);
     background: var(--color-surface, #1e293b);
     color: var(--color-text, #f1f5f9);
     cursor: pointer;
@@ -169,32 +162,20 @@
   .diff-toggle:hover {
     background: var(--color-surface-hover, #334155);
   }
-  .expand-icon {
-    color: var(--color-text-secondary, #94a3b8);
-    font-size: 0.75rem;
-  }
-  .diff-counts {
-    margin-left: auto;
-    display: flex;
-    gap: 0.5rem;
-    font-size: 0.8rem;
-  }
-  .count-added { color: var(--color-success, #22c55e); }
-  .count-removed { color: var(--color-error, #ef4444); }
-  .count-modified { color: var(--color-warning, #f59e0b); }
   .diff-content {
-    padding: var(--space-sm, 0.5rem);
+    padding-top: 0.75rem;
   }
   .diff-item {
-    display: flex;
-    align-items: center;
-    gap: var(--space-sm, 0.5rem);
-    padding: var(--space-xs, 0.25rem) 0;
-    font-size: 0.85rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    padding: 0.75rem;
+    border-top: 1px solid var(--color-border);
+    overflow-wrap: anywhere;
   }
-  .diff-added { color: var(--color-success, #22c55e); }
-  .diff-removed { color: var(--color-error, #ef4444); }
-  .diff-modified { color: var(--color-warning, #f59e0b); }
+  .diff-item pre { background: var(--color-bg); padding: 0.75rem; max-height: 24rem; overflow: auto; font-size: 0.8125rem; }
+  .diff-added .diff-badge { background: var(--color-success-bg); color: var(--color-success-text); }
+  .diff-removed .diff-badge { background: var(--removed-bg); color: var(--removed-text); }
   .diff-badge {
     font-size: 0.7rem;
     font-weight: 600;
@@ -204,12 +185,11 @@
   }
   .diff-span-id {
     font-family: var(--font-mono, monospace);
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
+    color: var(--color-text-secondary);
   }
   .diff-span-id.zero-id {
-    color: var(--color-error, #ef4444);
-    font-weight: bold;
-    text-decoration: underline wavy var(--color-error, #ef4444);
+    color: var(--color-error-text);
   }
   .diff-empty {
     color: var(--color-text-secondary, #94a3b8);
@@ -218,8 +198,12 @@
   }
   .diff-view-toggle {
     display: flex;
-    gap: var(--space-xs, 0.25rem);
-    margin-bottom: var(--space-sm, 0.5rem);
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+    color: var(--color-text-secondary);
+    font-size: 0.8125rem;
   }
   .diff-view-toggle button {
     padding: 0.2rem 0.6rem;
@@ -230,31 +214,28 @@
     color: var(--color-text-secondary, #94a3b8);
     cursor: pointer;
   }
-  .diff-view-toggle button.active {
-    background: var(--color-primary, #3b82f6);
-    color: white;
-    border-color: var(--color-primary, #3b82f6);
+  .diff-view-toggle button[aria-pressed='true'] {
+    background: var(--color-info-bg);
+    color: var(--color-info-text);
+    border-color: var(--focus);
   }
   .diff-changes {
-    margin-top: 0.25rem;
-    margin-left: 1.5rem;
-    font-size: 0.8rem;
+    font-size: 0.9375rem;
   }
   .diff-change {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.1rem 0;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
     font-family: var(--font-mono, 'SF Mono', 'Fira Code', monospace);
   }
-  .diff-change-added { color: var(--color-success, #22c55e); }
-  .diff-change-removed { color: var(--color-error, #ef4444); }
-  .diff-change-changed { color: var(--color-warning, #eab308); }
   .change-icon { font-weight: bold; width: 1rem; text-align: center; }
   .change-field { font-weight: 500; }
   .change-arrow { color: var(--color-text-secondary, #94a3b8); }
-  .change-value-before { color: var(--color-error, #ef4444); text-decoration: line-through; }
-  .change-value-after { color: var(--color-success, #22c55e); }
+  .change-value-before { background: var(--removed-bg); color: var(--removed-text); text-decoration: line-through; }
+  .change-value-after { background: var(--color-success-bg); color: var(--color-success-text); }
+  .change-value-before, .change-value-after { padding: 0 0.25rem; border-radius: 4px; max-width: 100%; }
   .unified-diff {
     font-family: var(--font-mono, 'SF Mono', 'Fira Code', monospace);
     font-size: 0.75rem;
@@ -272,8 +253,8 @@
     min-height: 1.25rem;
   }
   .diff-line-context { background: transparent; }
-  .diff-line-add { background: rgba(34, 197, 94, 0.1); }
-  .diff-line-remove { background: rgba(239, 68, 68, 0.1); }
+  .diff-line-add { background: var(--color-success-bg); }
+  .diff-line-remove { background: var(--removed-bg); }
   .diff-prefix {
     width: 1.2rem;
     flex-shrink: 0;
@@ -281,18 +262,18 @@
     text-align: center;
     user-select: none;
   }
-  .diff-line-add .diff-prefix { color: var(--color-success, #22c55e); }
-  .diff-line-remove .diff-prefix { color: var(--color-error, #ef4444); }
+  .diff-line-add .diff-prefix { color: var(--color-success-text); }
+  .diff-line-remove .diff-prefix { color: var(--removed-text); }
   .diff-text { white-space: pre; }
 
   /* JSON syntax highlighting
      Note: :global() needed because highlightJSON() injects spans via {@html},
      which bypasses Svelte's scoped CSS. */
-  :global(.json-key) { color: #93c5fd; }
-  :global(.json-string) { color: #86efac; }
-  :global(.json-number) { color: #fca5a5; }
-  :global(.json-bool) { color: #c084fc; }
-  :global(.json-null) { color: #94a3b8; font-style: italic; }
+  .diff-text :global(.json-key) { color: var(--color-info-text); }
+  .diff-text :global(.json-string) { color: var(--color-success-text); }
+  .diff-text :global(.json-number) { color: var(--removed-text); }
+  .diff-text :global(.json-bool) { color: var(--color-warning-text); }
+  .diff-text :global(.json-null) { color: var(--color-text-secondary); font-style: italic; }
 
   .pagination {
     display: flex;

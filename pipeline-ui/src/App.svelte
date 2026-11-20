@@ -467,6 +467,7 @@
           <section class="results" data-od-id="stage-results">
             <ResultsView
               {result}
+              {executedRunId}
               error={resultError}
               {originalData}
               signal={resultSignal}
@@ -551,7 +552,7 @@
     <section class="execution-section"><h2>Execute</h2><RunSelector {pipelineYaml} bind:signal={selectedSignal} onresult={(r, e, id, payload, yaml, signal) => handleExecuteResult(r, e, id, payload, yaml, signal, 'pipeline')} onrunselect={(id, payload, signal) => handleRunSelect('pipeline', id, payload, signal)} /></section>
   {/if}
   {#if activeTab !== 'graph'}
-    <section class="results-section"><h2>Results</h2><ResultsView {result} error={resultError} {originalData} stale={resultsStale} signal={resultSignal} /></section>
+    <section class="results-section"><h2>Results</h2><ResultsView {result} {executedRunId} error={resultError} {originalData} stale={resultsStale} signal={resultSignal} /></section>
   {/if}
   {#if showImport}
     <div
