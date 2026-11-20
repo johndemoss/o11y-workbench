@@ -1523,7 +1523,7 @@ function renderMetricTable(metricData) {
       if (m.description) {
         bodyHtml += '<br><span class="detail-muted">' + escapeHtml(m.description) + '</span>';
       }
-      bodyHtml += '<span class="metric-context">' + typeBadge + '<span class="measurement" aria-label="Timestamp">' + ts + '</span></span></td>';
+      bodyHtml += '<span class="metric-context">' + typeBadge + '<span class="measurement">' + ts + '</span></span></td>';
       bodyHtml += '<td class="measurement">';
 
       if (type === 'histogram') {
