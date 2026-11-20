@@ -124,6 +124,15 @@ section h2 { font-size: 16px; font-weight: 600; color: #f1f5f9; margin-bottom: 1
   .log-detail { display: none; }
   .log-detail.open { display: table-row; }
   .log-detail pre { white-space: pre-wrap; max-height: 300px; }
+  .log-detail-time { display: none; }
+
+  @media (max-width: 42rem) {
+    .log-records { min-width: 0; }
+    .log-records th:nth-child(2), .log-records th:nth-child(4), .log-row .measurement { display: none; }
+    .log-records .severity-tag { max-width: 12ch; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
+    .log-records .log-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: anywhere; }
+    .log-detail-time { display: block; margin-bottom: 0.5rem; }
+  }
   .attr-list { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin-top: 0.5rem; }
   .severity-tag, .metric-type { display: inline-block; padding: 0 0.5rem; border-radius: 6px; background: var(--wb-panel); color: var(--wb-muted); font-weight: 600; }
   .metric-type { background: var(--wb-metrics-fill); color: var(--wb-metrics-text); }

@@ -1381,8 +1381,8 @@ function switchDetailTab(tab) {
 
 // Shared table shell for log/metric OTLP renderers. Call sites keep signal-specific
 // cell formatting, OTLP unwrapping, and detail-row wiring.
-function buildTable(label, headers, bodyHtml) {
-  var html = '<table class="log-table"><thead><tr>';
+function buildTable(label, headers, bodyHtml, tableClass = '') {
+  var html = '<table class="log-table ' + tableClass + '"><thead><tr>';
   for (var i = 0; i < headers.length; i++) {
     var h = headers[i];
     html += '<th' + (h.width ? ' style="width:' + h.width + '"' : '') + '>' + h.label + '</th>';
@@ -1438,6 +1438,7 @@ function renderLogTable(logData) {
 
       // Detail row (hidden)
       bodyHtml += '<tr class="log-detail" id="log-detail-' + idx + '"><td colspan="4">';
+      bodyHtml += '<p class="log-detail-time">Timestamp: <span class="measurement">' + ts + '</span></p>';
       bodyHtml += '<pre>' + escapeHtml(JSON.stringify(lr, null, 2)) + '</pre>';
       if (lr.attributes && lr.attributes.length) {
         bodyHtml += '<div class="attr-list">';
@@ -1457,7 +1458,7 @@ function renderLogTable(logData) {
     { label: 'Timestamp', width: '140px' },
     { label: 'Body' },
     { label: 'Trace ID', width: '80px' }
-  ], bodyHtml);
+  ], bodyHtml, 'log-records');
 }
 
 function toggleLogDetail(row, idx) {
