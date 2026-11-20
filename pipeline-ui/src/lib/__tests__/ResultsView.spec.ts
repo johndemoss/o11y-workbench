@@ -55,8 +55,8 @@ test('shows stale freshness without implying auto re-execution', async ({ mount 
       },
     },
   })
-  await expect(component).toContainText('Draft changed · results out of date')
-  await expect(component).toContainText('Configuration edits do not produce new runtime results')
+  await expect(component).toContainText('Input or configuration changed · results out of date')
+  await expect(component).toContainText('These results still show the previous execution. Re-execute to refresh evidence.')
 })
 
 test('evidence follows the selected run and signal without losing its baseline', async ({ mount, page }) => {
