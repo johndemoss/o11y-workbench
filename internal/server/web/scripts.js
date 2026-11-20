@@ -1353,6 +1353,8 @@ function renderDetail(r) {
     const href = '/api/runs/' + encodeURIComponent(r.id) + '/download?signal=' + detailTab + '&format=' + format;
     evidence = '<div class="detail-toolbar"><div class="detail-tabs" role="group" aria-label="Inspect retained signal">' + buttons.join('') + '</div>' +
       `<a href="${escapeAttr(href)}" download>Download ${detailTab} (${format.toUpperCase()})</a></div>`;
+  } else {
+    evidence = '<p class="capture-unavailable">No retained signal data is available to inspect.</p>';
   }
   if (detailTab === 'logs' && hasLogData) {
     if (logRecordCount) {
