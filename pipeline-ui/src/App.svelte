@@ -15,6 +15,7 @@
   import { withCollectorVersion } from './lib/collector-version'
   import { defaultPipeline, normalizePipelines } from './lib/pipeline-defaults'
   import { dump } from 'js-yaml'
+  import { tick } from 'svelte'
 
   let pipelinesBySignal: PipelinesBySignal = $state({
     traces: defaultPipeline(),
@@ -56,6 +57,7 @@
   let isCollapsed = $state(false)
   let savedHeight = $state(300)
   let resultsDialog: HTMLDialogElement | undefined = $state()
+  let fillViewportButton: HTMLButtonElement | undefined = $state()
   let viewportOpen = $state(false)
   /** YAML fingerprint captured at last successful execute — config edits mark results stale. */
   let executedYaml = $state<string | null>(null)
@@ -103,8 +105,10 @@
     else viewportOpen = false
   }
 
-  function onResultsDialogClose() {
+  async function onResultsDialogClose() {
     viewportOpen = false
+    await tick()
+    fillViewportButton?.focus()
   }
 
   $effect(() => {
@@ -520,6 +524,7 @@
                 class="panel-max-btn"
                 onclick={openResultsViewport}
                 title="Fill viewport"
+                bind:this={fillViewportButton}
                 data-od-id="maximize-results"
                 aria-haspopup="dialog"
               >Fill viewport</button>
@@ -664,13 +669,14 @@
     border: 0;
   }
 
-  .results-dialog .bottom-content {
-    min-height: calc(100dvh - 72px);
-    flex: 1;
+  .results-dialog .results {
+    display: flex;
+    flex-direction: column;
+    padding: 24px;
   }
 
-  .results-dialog .results {
-    padding: 24px;
+  .results-dialog .results > :global(.results-view) {
+    flex: 1 0 auto;
   }
 
   :global(body:has(.results-dialog[open])) {
@@ -873,6 +879,20 @@
     .execute {
       border-right: 0;
       border-bottom: 1px solid var(--color-border);
+    }
+    .results-dialog .bottom-content {
+      display: flex;
+      flex-direction: column;
+    }
+    .results-dialog .execute,
+    .results-dialog .results {
+      overflow: visible;
+    }
+    .results-dialog .execute {
+      flex: none;
+    }
+    .results-dialog .results {
+      flex: 1 0 auto;
     }
   }
 </style>

@@ -51,7 +51,8 @@ test('Pipeline evidence stays tied to the executed capture when input selection 
   await importConfig.locator('textarea').fill(checkoutPipeline);
   await importConfig.locator('.import-btn').click();
   await expect(importConfig).toBeHidden();
-  await page.getByRole('button', { name: 'Fill viewport' }).click();
+  const fillViewport = page.getByRole('button', { name: 'Fill viewport' });
+  await fillViewport.click();
 
   const workspace = page.getByRole('dialog', { name: 'Execute and results workspace' });
   const run = workspace.getByRole('combobox', { name: 'Run', exact: true });
@@ -61,6 +62,8 @@ test('Pipeline evidence stays tied to the executed capture when input selection 
   const results = workspace.locator('.results-view');
   await expect(results).toContainText(runId);
   await expect(results.locator('#freshness')).toContainText(/current/i);
+  const bottomGap = await results.evaluate((el) => el.closest('.results').getBoundingClientRect().bottom - el.getBoundingClientRect().bottom);
+  expect(bottomGap).toBeCloseTo(24, 0);
   const stage1 = results.locator('#records-panel');
   const disclosure = stage1.locator('.diff-toggle');
   await disclosure.press('Enter');
@@ -89,4 +92,8 @@ test('Pipeline evidence stays tied to the executed capture when input selection 
   await expect(results).toContainText(runId);
   await expect(results).not.toContainText(otherRunId);
   await expect(output).toContainText('checkout.verified');
+
+  await page.keyboard.press('Escape');
+  await expect(workspace).toBeHidden();
+  await expect(fillViewport).toBeFocused();
 });
