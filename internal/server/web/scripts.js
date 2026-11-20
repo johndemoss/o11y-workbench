@@ -1391,6 +1391,17 @@ function buildTable(label, headers, bodyHtml) {
   return '<div class="detail-scroll" tabindex="0" role="region" aria-label="' + label + '">' + html + '</div>';
 }
 
+function logBodyLabel(body) {
+  const value = body?.stringValue;
+  if (typeof value === 'string' && value.trimStart().startsWith('{')) {
+    try {
+      const { message } = JSON.parse(value);
+      if (typeof message === 'string' && message.trim()) return message;
+    } catch { /* A body starting with a brace can still be plain text. */ }
+  }
+  return value || (body && JSON.stringify(body)) || 'Inspect record';
+}
+
 function renderLogTable(logData) {
   let logs;
   try {
@@ -1413,11 +1424,6 @@ function renderLogTable(logData) {
       var sevClass = sev === 'warn' ? 'warn' : sev === 'error' ? 'error' : sev === 'fatal' ? 'fatal' : 'info';
       var ts = lr.timeUnixNano ? new Date(lr.timeUnixNano / 1e6).toLocaleTimeString() : '-';
 
-      var bodyStr = '';
-      if (lr.body) {
-        bodyStr = lr.body.stringValue || JSON.stringify(lr.body);
-      }
-
       var traceIdStr = '';
       if (lr.traceId) {
         traceIdStr = typeof lr.traceId === 'string' ? lr.traceId.substring(0, 16) : '';
@@ -1426,7 +1432,7 @@ function renderLogTable(logData) {
       bodyHtml += '<tr class="log-row" data-log-idx="' + idx + '">';
       bodyHtml += '<td><span class="severity-tag ' + sevClass + '">' + escapeHtml(lr.severityText || 'INFO') + '</span></td>';
       bodyHtml += '<td class="measurement">' + ts + '</td>';
-      bodyHtml += '<td><button type="button" class="log-body" aria-controls="log-detail-' + idx + '" aria-expanded="false">' + escapeHtml(bodyStr || 'Inspect record') + '</button></td>';
+      bodyHtml += '<td><button type="button" class="log-body" aria-controls="log-detail-' + idx + '" aria-expanded="false">' + escapeHtml(logBodyLabel(lr.body)) + '</button></td>';
       bodyHtml += '<td class="measurement">' + (traceIdStr ? escapeHtml(traceIdStr) + '…' : '—') + '</td>';
       bodyHtml += '</tr>';
 
