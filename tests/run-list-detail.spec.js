@@ -47,7 +47,10 @@ test.describe('Run list summary + detail Get-by-id', () => {
       await detail.locator('.detail-tab[data-tab="traces"]').click();
       await expect(detail.locator('pre')).toContainText('resourceSpans');
 
-      await detail.locator('.detail-tab[data-tab="logs"]').press('Enter');
+      const logs = detail.locator('.detail-tab[data-tab="logs"]');
+      await logs.press('Enter');
+      await expect(logs).toBeFocused();
+      await expect(logs).toHaveAttribute('aria-pressed', 'true');
       await detail.locator('tr[data-log-idx="0"]').click();
       await expect(detail.locator('#log-detail-0 pre')).toBeVisible();
       const logDownload = detail.getByRole('link', { name: /download.*json/i });
