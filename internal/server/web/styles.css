@@ -76,7 +76,8 @@ section h2 { font-size: 16px; font-weight: 600; color: #f1f5f9; margin-bottom: 1
   --wb-error-fill: light-dark(#f9e6ec, #472e42);
   --wb-error-text: light-dark(#8a284b, #ffc0d7);
   --wb-font-code: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
-  font: 0.9375rem/1.5 system-ui, sans-serif;
+  font-size: 0.9375rem;
+  line-height: 1.5;
   font-variant-numeric: tabular-nums;
   color: var(--wb-text);
   background: var(--wb-surface);
