@@ -354,6 +354,7 @@
             <div>
               {#if selectedDiff}
                 <h3 class="outcome">
+                  {#if signal === 'metrics'}Metric series · {/if}
                   <span class:changed={selectedDiff.modified.length > 0}>{selectedDiff.modified.length} modified</span> ·
                   <span class:changed={selectedDiff.added.length > 0}>{selectedDiff.added.length} added</span> ·
                   <span class:removed={selectedDiff.removed.length > 0}>{selectedDiff.removed.length} removed</span>

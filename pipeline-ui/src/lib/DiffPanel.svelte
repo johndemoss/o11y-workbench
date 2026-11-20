@@ -51,7 +51,7 @@
   {#if expanded}
     <div class="diff-content">
       <div class="diff-view-toggle">
-        <span>{stageDiff.signal}: {stageDiff.input_count} → {stageDiff.output_count} records</span>
+        <span>{stageDiff.input_count} → {stageDiff.output_count} {stageDiff.signal === 'metrics' ? 'metric series' : stageDiff.signal === 'logs' ? 'log records' : 'spans'}</span>
         <button aria-pressed={diffView === 'inline'} onclick={() => diffView !== 'inline' && onToggleView()}>Inline</button>
         <button aria-pressed={diffView === 'unified'} onclick={() => diffView !== 'unified' && onToggleView()}>Unified diff</button>
       </div>
