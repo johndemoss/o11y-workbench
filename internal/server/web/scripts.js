@@ -1221,7 +1221,7 @@ function formatCaptureDropped(dropped) {
 function captureTruncationMessage(r) {
   var dropped = formatCaptureDropped(r.capture_dropped) || '0 items';
   var limit = r.capture_limit_bytes || 0;
-  return 'Capture truncated: ' + dropped + ' not retained (per-signal limit ' + limit + ' bytes). Summaries below show retained capture only.';
+  return 'Capture truncated: ' + dropped + ' not retained (per-signal limit ' + limit + ' bytes). Summaries show retained capture only.';
 }
 
 function appendCaptureWarning(el, r) {
@@ -1301,7 +1301,7 @@ function renderDetail(r) {
 
   // Failed state
   if (r.status === 'failed') {
-    el.innerHTML = '<div class="stat-row"><div class="stat"><div class="value" style="color:#ef4444">Failed</div><div class="label">Status</div></div><div class="stat"><div class="value">' + formatDuration(r.duration_ns) + '</div><div class="label">Duration</div></div></div><div class="error">' + escapeHtml(r.error || 'Unknown error') + '</div>';
+    el.innerHTML = '<div class="stat-row"><div class="stat"><div class="value failed">Failed</div><div class="label">Status</div></div><div class="stat"><div class="value">' + formatDuration(r.duration_ns) + '</div><div class="label">Duration</div></div></div><div class="error">' + escapeHtml(r.error || 'Unknown error') + '</div>';
     appendCaptureWarning(el, r);
     return;
   }
@@ -1312,88 +1312,61 @@ function renderDetail(r) {
   var spanCountTotal = r.span_count || 0;
   var logRecordCount = r.log_record_count || 0;
   var logSeverities = r.log_severity_counts || {};
-  var metricRecordCount = r.metric_series_count || 0;
+  const metricSeries = r.metric_series_count || 0;
 
   const isImported = r.source === 'import' || r.output === 'import';
-  var summaryHtml = '<div class="stat-row">';
-  summaryHtml += '<div class="stat"><div class="value" style="color:#22c55e">' + (r.status === 'stopped' ? 'Stopped' : 'Completed') + '</div><div class="label">Status</div></div>';
-  summaryHtml += '<div class="stat"><div class="value">' + (spanCountTotal || r.span_count || 0) + '</div><div class="label">Spans (retained)</div></div>';
-  if (r.source === 'remotetap' || r.source === 'import' || r.output === 'import') {
-    summaryHtml += '<div class="stat"><div class="value">' + (r.trace_count || 0) + '</div><div class="label">Traces (retained)</div></div>';
+  const tapped = r.source === 'remotetap';
+  const source = isImported ? 'Imported capture' : tapped ? 'Remote TAP capture' : 'Generated capture';
+  const stopped = r.status === 'stopped';
+  const retained = [];
+  function count(value, singular, plural = singular + 's') {
+    return '<strong>' + value + '</strong> ' + (value === 1 ? singular : plural);
   }
-  if (logRecordCount > 0) {
-    summaryHtml += '<div class="stat"><div class="value">' + logRecordCount + '</div><div class="label">Log records (retained)</div></div>';
-  }
-  if (metricRecordCount > 0) {
-    summaryHtml += '<div class="stat"><div class="value">' + metricRecordCount + '</div><div class="label">Data points (retained)</div></div>';
-  }
-  summaryHtml += '<div class="stat"><div class="value">' + formatDuration(r.duration_ns) + '</div><div class="label">Duration</div></div>';
-  summaryHtml += '<div class="stat"><div class="value">' + (isImported ? '-' : (r.config?.seed ?? '-')) + '</div><div class="label">Seed</div></div>';
-  summaryHtml += '</div>';
-  if (r.generator_stats) {
-    var gs = r.generator_stats;
-    summaryHtml += '<div class="stat-row" style="margin-top:8px">';
-    summaryHtml += '<div class="stat"><div class="value">' + (gs.acked_requests ?? 0) + '/' + (gs.attempted_requests ?? 0) + '</div><div class="label">Req acked/attempted</div></div>';
-    summaryHtml += '<div class="stat"><div class="value">' + (gs.acked_items ?? 0) + '/' + (gs.attempted_items ?? 0) + '</div><div class="label">Items acked/attempted</div></div>';
-    summaryHtml += '<div class="stat"><div class="value">' + (gs.failed_requests ?? 0) + '</div><div class="label">Failed requests</div></div>';
-    summaryHtml += '</div>';
-  }
-
-  // Severity mini tiles — below stat row, each severity as a small stat tile
-  if (logRecordCount > 0) {
-    summaryHtml += '<div class="sev-tiles">';
-    var sevOrder = ['info', 'warn', 'error', 'fatal'];
-    sevOrder.forEach(function(s) {
-      var count = logSeverities[s] || 0;
-      summaryHtml += '<div class="sev-tile"><div class="count sev-' + s + '">' + count + '</div><div class="lbl sev-' + s + '">' + s.toUpperCase() + '</div></div>';
-    });
-    summaryHtml += '</div>';
+  if (tapped || isImported) retained.push(count(r.trace_count || 0, 'trace'));
+  retained.push(count(spanCountTotal, 'span'));
+  if (logRecordCount || signals.logs) retained.push(count(logRecordCount, 'log record'));
+  if (metricSeries || signals.metrics) retained.push(count(metricSeries, 'metric series', 'metric series'));
+  let summaryHtml = '<h3 class="capture-outcome' + (stopped ? ' stopped' : '') + '">' + (stopped ? 'Stopped' : 'Completed') + '</h3>' +
+    '<p class="capture-retained">Retained ' + retained.join(' · ') + '</p>' +
+    '<p class="capture-context">' + source + ' · Duration ' + formatDuration(r.duration_ns) + ' · Seed ' + (isImported ? '—' : (r.config?.seed ?? '—')) + '</p>';
+  const stats = r.generator_stats;
+  if (stats) {
+    summaryHtml += '<p class="capture-context">Acknowledged: ' + (stats.acked_requests ?? 0) + '/' + (stats.attempted_requests ?? 0) + ' requests · ' +
+      (stats.acked_items ?? 0) + '/' + (stats.attempted_items ?? 0) + ' items · Failed requests: ' + (stats.failed_requests ?? 0) + '</p>';
   }
 
   // Build tab bar
   var hasTraceData = !!(r.has_trace_data || r.trace_data);
   var hasLogData = logRecordCount > 0 || !!(r.has_log_data || r.log_data);
-  var hasMetricData = metricRecordCount > 0 || !!(r.has_metric_data || r.metric_data);
+  var hasMetricData = metricSeries > 0 || !!(r.has_metric_data || r.metric_data);
   const availableTabs = [hasTraceData && 'traces', hasLogData && 'logs', hasMetricData && 'metrics'].filter(Boolean);
   if (!availableTabs.includes(detailTab)) detailTab = availableTabs[0] || 'traces';
   if (r.capture_truncated) {
     summaryHtml += '<div class="error">' + escapeHtml(captureTruncationMessage(r)) + '</div>';
   }
-  var tabHtml = '<div class="detail-tabs">';
-  if (hasTraceData) {
-    tabHtml += '<button type="button" class="detail-tab' + (detailTab === 'traces' ? ' active' : '') + '" data-tab="traces">Spans<span class="tab-badge">' + (spanCountTotal || r.span_count || 0) + '</span></button>';
-  }
-  if (hasLogData) {
-    tabHtml += '<button type="button" class="detail-tab' + (detailTab === 'logs' ? ' active' : '') + '" data-tab="logs">Logs<span class="tab-badge">' + logRecordCount + '</span></button>';
-  }
-  if (hasMetricData) {
-    tabHtml += '<button type="button" class="detail-tab' + (detailTab === 'metrics' ? ' active' : '') + '" data-tab="metrics">Metrics<span class="tab-badge">' + metricRecordCount + '</span></button>';
-  }
-  tabHtml += '</div>';
-
-  el.innerHTML = summaryHtml + tabHtml;
+  const focusedSignal = el.contains(document.activeElement) && document.activeElement.dataset.tab;
+  let evidence = '';
   if (availableTabs.length) {
-    const actions = document.createElement('div');
-    actions.className = 'detail-actions';
-    const download = document.createElement('a');
+    const labels = { traces: 'Traces', logs: 'Logs', metrics: 'Metrics' };
+    const buttons = availableTabs.map(tab => `<button type="button" class="detail-tab" data-tab="${tab}" aria-pressed="${tab === detailTab}">${labels[tab]}</button>`);
     const format = r.format === 'protobuf' ? 'protobuf' : 'json';
-    download.href = '/api/runs/' + encodeURIComponent(r.id) + '/download?signal=' + encodeURIComponent(detailTab) + '&format=' + format;
-    download.textContent = 'Download ' + detailTab + ' (' + format.toUpperCase() + ')';
-    download.className = 'btn btn-secondary';
-    download.setAttribute('download', '');
-    actions.appendChild(download);
-    el.appendChild(actions);
+    const href = '/api/runs/' + encodeURIComponent(r.id) + '/download?signal=' + detailTab + '&format=' + format;
+    evidence = '<div class="detail-toolbar"><div class="detail-tabs" role="group" aria-label="Inspect retained signal">' + buttons.join('') + '</div>' +
+      `<a href="${escapeAttr(href)}" download>Download ${detailTab} (${format.toUpperCase()})</a></div>`;
   }
-
   if (detailTab === 'logs' && hasLogData) {
-    el.innerHTML += renderLogTable(r.log_data);
+    if (logRecordCount) {
+      evidence += '<p class="capture-severity">' + ['info', 'warn', 'error', 'fatal'].map(s => s.toUpperCase() + ' ' + (logSeverities[s] || 0)).join(' · ') + '</p>';
+    }
+    if (r.log_data) evidence += renderLogTable(r.log_data);
   } else if (detailTab === 'traces' && r.trace_data) {
     const pretty = typeof r.trace_data === 'string' ? r.trace_data : JSON.stringify(r.trace_data, null, 2);
-    el.innerHTML += '<h3 style="font-size:14px;font-weight:600;margin-bottom:8px;color:#94a3b8">Trace Data</h3>';
-    el.innerHTML += '<pre>' + escapeHtml(pretty) + '</pre>';
+    evidence += '<pre aria-label="Trace data" tabindex="0">' + escapeHtml(pretty) + '</pre>';
   } else if (detailTab === 'metrics' && r.metric_data) {
-    el.innerHTML += renderMetricTable(r.metric_data);
+    evidence += renderMetricTable(r.metric_data);
   }
+  el.innerHTML = summaryHtml + evidence;
+  if (availableTabs.includes(focusedSignal)) el.querySelector(`[data-tab="${focusedSignal}"]`).focus({preventScroll: true});
 }
 
 function switchDetailTab(tab) {
@@ -1406,14 +1379,14 @@ function switchDetailTab(tab) {
 
 // Shared table shell for log/metric OTLP renderers. Call sites keep signal-specific
 // cell formatting, OTLP unwrapping, and detail-row wiring.
-function buildTable(headers, bodyHtml) {
+function buildTable(label, headers, bodyHtml) {
   var html = '<table class="log-table"><thead><tr>';
   for (var i = 0; i < headers.length; i++) {
     var h = headers[i];
     html += '<th' + (h.width ? ' style="width:' + h.width + '"' : '') + '>' + h.label + '</th>';
   }
   html += '</tr></thead><tbody>' + (bodyHtml || '') + '</tbody></table>';
-  return html;
+  return '<div class="detail-scroll" tabindex="0" role="region" aria-label="' + label + '">' + html + '</div>';
 }
 
 function renderLogTable(logData) {
@@ -1450,9 +1423,9 @@ function renderLogTable(logData) {
 
       bodyHtml += '<tr class="log-row" data-log-idx="' + idx + '">';
       bodyHtml += '<td><span class="severity-tag ' + sevClass + '">' + escapeHtml(lr.severityText || 'INFO') + '</span></td>';
-      bodyHtml += '<td style="white-space:nowrap;color:#64748b;font-family:monospace;font-size:11px">' + ts + '</td>';
-      bodyHtml += '<td><div class="log-body">' + escapeHtml(bodyStr) + '</div></td>';
-      bodyHtml += '<td style="font-family:monospace;font-size:10px;color:#475569">' + escapeHtml(traceIdStr) + '...</td>';
+      bodyHtml += '<td class="measurement">' + ts + '</td>';
+      bodyHtml += '<td><button type="button" class="log-body" aria-controls="log-detail-' + idx + '" aria-expanded="false">' + escapeHtml(bodyStr || 'Inspect record') + '</button></td>';
+      bodyHtml += '<td class="measurement">' + (traceIdStr ? escapeHtml(traceIdStr) + '…' : '—') + '</td>';
       bodyHtml += '</tr>';
 
       // Detail row (hidden)
@@ -1471,7 +1444,7 @@ function renderLogTable(logData) {
     });
   }
 
-  return buildTable([
+  return buildTable('Log records', [
     { label: 'Severity', width: '52px' },
     { label: 'Timestamp', width: '140px' },
     { label: 'Body' },
@@ -1485,10 +1458,14 @@ function toggleLogDetail(row, idx) {
   var isOpen = detail.classList.contains('open');
   // Close all
   document.querySelectorAll('.log-detail.open').forEach(function(el) { el.classList.remove('open'); });
-  document.querySelectorAll('.log-table tr.expanded').forEach(function(el) { el.classList.remove('expanded'); });
+  document.querySelectorAll('.log-table tr.expanded').forEach(function(el) {
+    el.classList.remove('expanded');
+    el.querySelector('.log-body').setAttribute('aria-expanded', 'false');
+  });
   if (!isOpen) {
     detail.classList.add('open');
     row.classList.add('expanded');
+    row.querySelector('.log-body').setAttribute('aria-expanded', 'true');
   }
 }
 
@@ -1516,16 +1493,14 @@ function renderMetricTable(metricData) {
       else if (m.sum) { type = 'sum'; dataPoints = m.sum.dataPoints || []; }
       else if (m.histogram) { type = 'histogram'; dataPoints = m.histogram.dataPoints || []; }
 
-      var typeClass = type === 'sum' ? 'warn' : type === 'histogram' ? 'fatal' : 'info';
-
-      bodyHtml += '<tr class="log-row">';
-      bodyHtml += '<td><span class="severity-tag ' + typeClass + '">' + type.toUpperCase() + '</span></td>';
+      bodyHtml += '<tr>';
+      bodyHtml += '<td><span class="metric-type">' + type.toUpperCase() + '</span></td>';
       bodyHtml += '<td><strong>' + escapeHtml(m.name || '') + '</strong>';
       if (m.description) {
-        bodyHtml += '<br><span style="font-size:11px;color:#64748b">' + escapeHtml(m.description) + '</span>';
+        bodyHtml += '<br><span class="detail-muted">' + escapeHtml(m.description) + '</span>';
       }
       bodyHtml += '</td>';
-      bodyHtml += '<td style="font-family:monospace;font-size:11px">';
+      bodyHtml += '<td class="measurement">';
 
       if (type === 'histogram') {
         var hCount = 0, hSum = 0;
@@ -1544,7 +1519,7 @@ function renderMetricTable(metricData) {
           bodyHtml += val;
         });
         if (dataPoints.length > 3) {
-          bodyHtml += '<br><span style="color:#64748b">...and ' + (dataPoints.length - 3) + ' more</span>';
+          bodyHtml += '<br><span class="detail-muted">…and ' + (dataPoints.length - 3) + ' more</span>';
         }
       }
 
@@ -1552,12 +1527,12 @@ function renderMetricTable(metricData) {
       var ts = dataPoints.length > 0 && dataPoints[0].timeUnixNano
         ? new Date(Number(dataPoints[0].timeUnixNano) / 1e6).toLocaleTimeString()
         : '-';
-      bodyHtml += '<td style="white-space:nowrap;color:#64748b;font-family:monospace;font-size:11px">' + ts + '</td>';
+      bodyHtml += '<td class="measurement">' + ts + '</td>';
       bodyHtml += '</tr>';
     });
   }
 
-  return buildTable([
+  return buildTable('Metric series', [
     { label: 'Type', width: '80px' },
     { label: 'Name' },
     { label: 'Value(s)' },
