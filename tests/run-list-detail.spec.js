@@ -38,7 +38,14 @@ test.describe('Run list summary + detail Get-by-id', () => {
     expect(response.ok()).toBeTruthy();
     const { id } = await response.json();
     expect(id).toMatch(/^run-\d+$/);
+    const runDetail = page.waitForResponse(response =>
+      new URL(response.url()).pathname === `/api/runs/${id}` && response.request().method() === 'GET'
+    );
     await page.locator(`.run-card.completed[data-run-id="${id}"]`).click();
+    const { log_data } = await (await runDetail).json();
+    const [firstLog] = log_data.resourceLogs[0].scopeLogs[0].logRecords;
+    const { message } = JSON.parse(firstLog.body.stringValue);
+    expect(message).toBeTruthy();
 
     const detail = page.locator('#detail-section');
     await expect(detail.locator('#detail-id')).toHaveText(id);
@@ -51,8 +58,12 @@ test.describe('Run list summary + detail Get-by-id', () => {
       await logs.press('Enter');
       await expect(logs).toBeFocused();
       await expect(logs).toHaveAttribute('aria-pressed', 'true');
-      await detail.locator('tr[data-log-idx="0"]').click();
-      await expect(detail.locator('#log-detail-0 pre')).toBeVisible();
+      const logRecord = detail.locator('tr[data-log-idx="0"] .log-body');
+      await expect(logRecord).toHaveText(message);
+      await logRecord.press('Space');
+      const rawLog = detail.locator('#log-detail-0 pre');
+      await expect(rawLog).toBeVisible();
+      expect(JSON.parse(await rawLog.textContent()).body).toEqual(firstLog.body);
       const logDownload = detail.getByRole('link', { name: /download.*json/i });
       await expect(logDownload).toHaveAttribute('href', `/api/runs/${id}/download?signal=logs&format=json`);
       const downloadEvent = page.waitForEvent('download');
