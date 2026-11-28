@@ -6,6 +6,11 @@ const viewports = [
   { name: 'short', width: 844, height: 390 },
 ];
 
+async function openLibrary(page) {
+  await page.goto('/pipeline/');
+  await page.getByRole('button', { name: /Favorites/ }).click();
+}
+
 function entry(page, name) {
   return page.getByRole('group', { name: `${name} library entry` });
 }
@@ -31,7 +36,7 @@ for (const viewport of viewports) {
   for (const name of ['Keep production tags (lambda)', 'Drop internal spans']) {
     test(`${name} preview fits the ${viewport.name} viewport and restores focus`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
-      await page.goto('/pipeline/');
+      await openLibrary(page);
       await expect(page.getByRole('heading', { name: 'Pipeline flow' })).toBeVisible();
 
       const previewButton = entry(page, name).getByRole('button', { name: 'Preview' });
@@ -61,7 +66,7 @@ for (const viewport of viewports) {
 
 test('long preview scrolls while its actions stay visible', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
-  await page.goto('/pipeline/');
+  await openLibrary(page);
   await entry(page, 'Rename attribute').getByRole('button', { name: 'Preview' }).click();
   const dialog = page.getByRole('dialog', { name: 'Rename attribute', exact: true });
   await assertPreviewBounds(dialog, page);
@@ -86,7 +91,7 @@ test('long preview scrolls while its actions stay visible', async ({ page }) => 
 
 test('clicking the backdrop dismisses without adding a stage', async ({ page }) => {
   await page.setViewportSize({ width: 1365, height: 768 });
-  await page.goto('/pipeline/');
+  await openLibrary(page);
   const previewButton = entry(page, 'Drop internal spans').getByRole('button', { name: 'Preview' });
   await previewButton.click();
   const dialog = page.getByRole('dialog', { name: 'Drop internal spans', exact: true });
@@ -99,7 +104,7 @@ test('clicking the backdrop dismisses without adding a stage', async ({ page }) 
 
 test('preview adds a transform to the selected Logs lane', async ({ page }) => {
   await page.setViewportSize({ width: 1365, height: 768 });
-  await page.goto('/pipeline/');
+  await openLibrary(page);
   await page.locator('[data-od-id="stage-palette"]').getByRole('radiogroup', { name: 'Lane' })
     .getByRole('radio', { name: 'Logs' }).click();
   await entry(page, 'Drop internal spans').getByRole('button', { name: 'Preview' }).click();

@@ -52,9 +52,9 @@
   /** Modal editor for Quick/Pipeline tabs only — Graph uses persistent StageInspector. */
   let editingStage: { stage: Stage; processor: ProcessorConfig; signal: SignalType } | null = $state(null)
   let selectedNodeId: string | null = $state(null)
-  let yamlOpen = $state(true)
+  let yamlOpen = $state(false)
   let panelHeight = $state(320)
-  let isCollapsed = $state(false)
+  let isCollapsed = $state(true)
   let savedHeight = $state(300)
   let resultsDialog: HTMLDialogElement | undefined = $state()
   let fillViewportButton: HTMLButtonElement | undefined = $state()
@@ -422,7 +422,7 @@
     <QuickTab ondraft={(yaml) => quickYaml = yaml} onrunselect={(id, payload, signal) => handleRunSelect('quick', id, payload, signal)} onresult={(r, e, id, payload, yaml, signal) => handleExecuteResult(r, e, id, payload, yaml, signal, 'quick')} />
   {:else if activeTab === 'graph'}
     <div class="graph-shell">
-      <div class="layout" class:yaml-closed={!yamlOpen} id="layout">
+      <div class="layout" class:yaml-closed={!yamlOpen} class:inspecting={!!inspectorSelection} id="layout">
         <EditorPanel
           pipelines={pipelinesBySignal}
           yaml={executableYaml}
@@ -449,6 +449,7 @@
             />
           </div>
         </div>
+        {#if inspectorSelection}
         <div inert={!draftReady}>
         <StageInspector
           selection={inspectorSelection}
@@ -460,6 +461,7 @@
           onRemove={handleInspectorRemove}
         />
         </div>
+        {/if}
       </div>
 
       {#snippet executeResultsBody()}
@@ -600,14 +602,30 @@
 
   .layout {
     display: grid;
-    grid-template-columns: 360px minmax(0, 1fr) 290px;
+    color-scheme: light dark;
+    --color-bg: light-dark(#f2f5fb, #1a1b26);
+    --color-surface: light-dark(#fff, #202332);
+    --color-surface-2: light-dark(#eaf0fa, #24283b);
+    --color-surface-hover: light-dark(#dfebff, #354775);
+    --color-border: light-dark(#cbd6e7, #414866);
+    --color-text: light-dark(#182338, #e1e7fc);
+    --color-text-secondary: light-dark(#4c5d78, #a9b6d7);
+    --focus: light-dark(#2057c5, #9ebaff);
+    --color-info-text: var(--focus);
+    --graph-traces: light-dark(#234a99, #b6ceff);
+    --graph-logs: light-dark(#59358e, #dfc8ff);
+    --graph-metrics: light-dark(#175671, #a9e4f5);
+    color: var(--color-text);
+    grid-template-columns: 360px minmax(0, 1fr);
     gap: 12px;
     align-items: stretch;
     flex: 1 0 400px;
     min-height: 400px;
   }
 
-  .layout.yaml-closed {
+  .layout.inspecting { grid-template-columns: 360px minmax(0, 1fr) 290px; }
+  .layout.yaml-closed { grid-template-columns: minmax(0, 1fr); }
+  .layout.yaml-closed.inspecting {
     grid-template-columns: minmax(0, 1fr) 290px;
   }
 
@@ -642,7 +660,12 @@
 
   .panel.bottom.collapsed {
     flex: 0 0 auto;
-    height: 58px !important;
+  }
+
+  .panel.bottom.collapsed .panel-head {
+    padding-block: 2px 6px;
+    min-height: 0;
+    border: none;
   }
 
   .results-dialog {
@@ -836,8 +859,9 @@
   }
 
   @media (max-width: 1450px) {
+    .layout.inspecting { grid-template-columns: minmax(0, 1fr) 290px; }
     .layout {
-      grid-template-columns: minmax(0, 1fr) 290px;
+      grid-template-columns: minmax(0, 1fr);
       flex-basis: 612px;
       grid-template-rows: 200px minmax(400px, 1fr);
     }
@@ -854,15 +878,16 @@
   }
 
   @media (max-width: 960px) {
-    .layout,
+    .layout, .layout.inspecting, .layout.yaml-closed.inspecting,
     .layout.yaml-closed {
       grid-template-columns: 1fr;
-      flex-basis: 1114px;
-      grid-template-rows: 200px 650px 240px;
+      flex-basis: auto;
+      grid-template-rows: 200px 650px;
+      grid-auto-rows: minmax(240px, auto);
     }
     .layout.yaml-closed {
-      flex-basis: 902px;
-      grid-template-rows: 650px 240px;
+      flex-basis: auto;
+      grid-template-rows: 650px;
     }
     .layout :global(.graph-workspace) {
       grid-template-rows: 200px minmax(360px, 1fr);

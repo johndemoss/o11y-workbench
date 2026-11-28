@@ -59,7 +59,12 @@ async function exportedPipelines(page, request) {
 test('blank stages stay in their selected lanes and export signal-specific processors', async ({ page, request }) => {
   await openGraph(page, 1365, 768);
   const palette = page.locator('[data-od-id="stage-palette"]');
-  await expect(page.getByRole('heading', { name: 'Pipeline YAML' })).toBeVisible();
+  await expect(page.locator('#yaml-panel')).toBeHidden();
+  await expect(page.locator('[data-od-id="persistent-stage-inspector"]')).toBeHidden();
+  await expect(page.getByRole('button', { name: /Favorites/ })).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: 'Expand' })).toHaveAttribute('aria-expanded', 'false');
+  for (const signal of Object.keys(signals)) await expect(lane(page, signal)).toBeVisible();
+  await page.getByRole('button', { name: 'Expand' }).click();
   await expect(page.getByRole('heading', { name: 'Execute & Results' })).toBeVisible();
   await expect(palette.getByRole('button', { name: 'Add Transform blank stage' })).toBeVisible();
   await expect(page.locator('[data-od-id="signal-graph"] .svelte-flow')).toBeVisible();
@@ -114,6 +119,18 @@ test('blank stages stay in their selected lanes and export signal-specific proce
   }
 });
 
+test('a rejected YAML draft stays visible until resynced', async ({ page }) => {
+  await openGraph(page, 1440, 900);
+  await page.getByRole('button', { name: 'Show YAML' }).click();
+  await page.locator('#yaml-panel .cm-content').fill('receivers: [');
+  await expect(page.locator('#yaml-panel [role="alert"]')).toBeVisible();
+  const hide = page.getByRole('button', { name: 'Hide pipeline YAML' });
+  await expect(hide).toBeDisabled();
+  await page.getByRole('button', { name: 'Resync' }).click();
+  await hide.click();
+  await expect(page.getByText('YAML synced', { exact: true }).filter({ visible: true })).toBeVisible();
+});
+
 test('narrow viewport still permits adding and editing a logs stage', async ({ page }) => {
   await openGraph(page, 800, 700);
   const palette = page.locator('[data-od-id="stage-palette"]');
@@ -131,8 +148,6 @@ test('narrow viewport still permits adding and editing a logs stage', async ({ p
 
 test('dropping onto logs and metrics uses the visible lane after zooming', async ({ page, request }) => {
   await openGraph(page, 1365, 768);
-  await page.getByRole('button', { name: 'Hide pipeline YAML' }).click();
-  await page.getByRole('button', { name: 'Collapse', exact: true }).click();
   const graph = page.locator('[data-od-id="signal-graph"]');
   const palette = page.locator('[data-od-id="stage-palette"]');
   // Keep the palette target at Traces: the drop location must determine the lane.
@@ -186,6 +201,7 @@ for (const signal of ['logs', 'metrics']) {
     await openGraph(page, 1365, 768);
     const palette = page.locator('[data-od-id="stage-palette"]');
     await palette.getByRole('radiogroup', { name: 'Lane' }).getByRole('radio', { name: signals[signal].label }).click();
+    await page.getByRole('button', { name: /Favorites/ }).click();
     const statement = 'set(attributes["env"], "prod")';
     const entry = favorite(page, 'Set environment attribute');
     await entry.getByRole('button', { name: 'Add', exact: true }).click();
@@ -207,8 +223,7 @@ for (const signal of ['logs', 'metrics']) {
 
   test(`favorite drag from traces to ${signal} uses the drop lane after zooming`, async ({ page, request }) => {
     await openGraph(page, 1365, 768);
-    await page.getByRole('button', { name: 'Hide pipeline YAML' }).click();
-    await page.getByRole('button', { name: 'Collapse', exact: true }).click();
+    await page.getByRole('button', { name: /Favorites/ }).click();
     const graph = page.locator('[data-od-id="signal-graph"]');
     await graph.getByRole('button', { name: /fit view/i }).click();
     await graph.getByRole('button', { name: /zoom out/i }).click();
@@ -231,6 +246,7 @@ for (const signal of ['logs', 'metrics']) {
   test(`trace-only favorites are unavailable in ${signal}`, async ({ page }) => {
     await openGraph(page, 1365, 768);
     const lanePicker = page.locator('[data-od-id="stage-palette"]').getByRole('radiogroup', { name: 'Lane' });
+    await page.getByRole('button', { name: /Favorites/ }).click();
     const selected = lanePicker.getByRole('radio', { name: signals[signal].label });
     await selected.click();
     for (const name of ['Drop internal spans', 'Drop spans with OK status']) {
@@ -252,6 +268,8 @@ for (const signal of ['logs', 'metrics']) {
     await openGraph(page, 1365, 768);
     const palette = page.locator('[data-od-id="stage-palette"]');
     const lanePicker = palette.getByRole('radiogroup', { name: 'Lane' });
+    await page.getByRole('button', { name: /Favorites/ }).click();
+    await page.getByRole('button', { name: 'Expand' }).click();
     const signalRadio = lanePicker.getByRole('radio', { name: signals[signal].label });
     await signalRadio.click();
     await palette.getByRole('button', { name: 'Add Transform blank stage' }).click();

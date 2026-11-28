@@ -22,6 +22,7 @@
     targetSignal?: SignalType
   } = $props()
 
+  let favoritesOpen = $state(false)
   let searchQuery = $state('')
   let typeFilter = $state<'all' | 'transform' | 'filter'>('all')
   let sortOrder = $state<'az' | 'za'>('az')
@@ -148,12 +149,13 @@
   </div>
 
   <section class="library-entries" data-od-id="library-entries">
-    <div class="library-heading">
-      <label for="snippet-search">Favorites</label>
+    <button type="button" class="library-heading" aria-expanded={favoritesOpen} onclick={() => favoritesOpen = !favoritesOpen}>
+      <span>Favorites {favoritesOpen ? '▴' : '▾'}</span>
       <span class="library-count" id="library-count" role="status" aria-live="polite">
         {libraryEntries.length}
       </span>
-    </div>
+    </button>
+    {#if favoritesOpen}
     <label class="sr-only" for="snippet-search">Search library</label>
     <input
       id="snippet-search"
@@ -205,6 +207,7 @@
         </div>
       {/each}
     </div>
+    {/if}
   </section>
 </aside>
 
@@ -338,7 +341,7 @@
     gap: 8px;
   }
 
-  .library-heading label {
+  .library-heading span {
     font-size: 12px;
     font-weight: 600;
     color: var(--color-text);

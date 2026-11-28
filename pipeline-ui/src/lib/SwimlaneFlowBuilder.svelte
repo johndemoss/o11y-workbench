@@ -404,6 +404,7 @@
     <h2>Pipeline flow</h2>
     <div class="toolbar">
       {#if !yamlOpen}
+        <span class="tiny muted">YAML synced</span>
         <button
           type="button"
           id="show-yaml"
@@ -423,7 +424,7 @@
   <div class="graph-workspace flow-layout">
     <StagePalette {onImport} {onExport} bind:targetSignal onSnippetView={handleSnippetView} onAddStage={addStageToSignal} />
     <div class="graph-area">
-      <p class="graph-help tiny muted">Drag cards to reorder · drop between nodes to insert · select to edit</p>
+      <p class="graph-help tiny muted">Receiver → Processors → Exporter · Select a node to inspect or drop a stage into a lane.</p>
       <SwimlaneRow
         bind:nodes
         bind:edges
@@ -433,7 +434,6 @@
         onSnippetApply={(snippet) => addStageToSignal({ type: snippet.type, signal: targetSignal, snippet })}
         nodeTypes={{ stage: StageFlowNode, swimlane: SwimlaneNode, infra: InfraNode }}
         {pipelineVersion}
-        hasStages={nodes.some(n => n.type === 'stage')}
         {onNodeEdit}
         {onNodeSelected}
         {onResultClear}
