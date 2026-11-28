@@ -3,7 +3,7 @@ import type { Pipeline, PipelinesBySignal, ProcessorConfig, SignalType, Stage } 
 import { signalEdgeProps } from "./types";
 import type { StageNodeData } from "./flow-graph";
 import { topologicalSort } from "./flow-graph";
-import { NODE_HEIGHT, NODE_Y, SWIMLANE_HEIGHT } from "./svg-utils";
+import { NODE_HEIGHT, NODE_Y, SWIMLANE_HEIGHT, exporterXForStageCount, swimlaneWidthForStageCount } from "./svg-utils";
 
 /** Built-in defaults for infrastructure names referenced without stored configs (A9). */
 export function preserveInfraConfigs(pipeline: Pipeline): {
@@ -144,19 +144,12 @@ export function pipelinesToFlow(
 		const stageGap = 48;
 		const infraWidth = 110;
 		const leftPad = 20;
-		const rightPad = 20;
 		const nodeY = NODE_Y;
 		const nodeHeight = NODE_HEIGHT;
 		const firstStageX = leftPad + infraWidth + stageGap; // 178
-		// Pack receiver → stages → exporter with fixed 48px edge slots (design plan).
-		// Extra swimlane width (min 640) stays AFTER the exporter — never stretches edges.
-		const exporterX =
-			stageCount > 0
-				? firstStageX + (stageCount - 1) * (stageWidth + stageGap) + stageWidth + stageGap
-				: firstStageX;
-		const contentWidth = exporterX + infraWidth + rightPad;
-		const swimlaneWidth = Math.max(640, contentWidth);
-		const swimlaneHeight = Math.max(SWIMLANE_HEIGHT, NODE_Y + Math.max(defaultReceivers.length, defaultExporters.length, 1) * (nodeHeight + 8) + 28);
+		const exporterX = exporterXForStageCount(stageCount);
+		const swimlaneWidth = swimlaneWidthForStageCount(stageCount);
+		const swimlaneHeight = Math.max(SWIMLANE_HEIGHT, NODE_Y + Math.max(defaultReceivers.length, defaultExporters.length, 1) * (nodeHeight + 8) + 4);
 
 		const swimlaneId = `swimlane-${signal}`;
 		nodes.push({
@@ -168,7 +161,7 @@ export function pipelinesToFlow(
 			style: { width: `${swimlaneWidth}px`, height: `${swimlaneHeight}px` },
 			draggable: false,
 			selectable: false,
-			data: { signal, label: signal.charAt(0).toUpperCase() + signal.slice(1), disabled: false },
+			data: { signal, stageCount, hasEndpoints: defaultReceivers.length > 0 && defaultExporters.length > 0, label: signal.charAt(0).toUpperCase() + signal.slice(1), disabled: false },
 		} as any);
 
 		for (let i = 0; i < stageCount; i++) {
@@ -276,7 +269,7 @@ export function pipelinesToFlow(
 
 	// Position swimlanes vertically (no dagre needed — they have no edges between them)
 	// Each lane may have a different number of infrastructure cards.
-	const swimlaneGap = 24;
+	const swimlaneGap = 10;
 	let yOffset = 0;
 	for (const node of nodes) {
 		if (node.type === "swimlane") {

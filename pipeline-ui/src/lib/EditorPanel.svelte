@@ -160,7 +160,6 @@
           {#if syncStatus === 'editing'}
             <button type="button" class="resync-btn" onclick={resyncFromGraph}>Resync</button>
           {/if}
-          {#if syncError}<span role="alert">{syncError}</span>{/if}
         </div>
         <button
           type="button"
@@ -174,12 +173,15 @@
         >‹</button>
       </div>
     </div>
+    {#if syncError}<div class="draft-error" role="alert">{syncError}</div>{/if}
     <div class="editor-content">
+      {#if open}
       <CodeMirrorEditor
         bind:this={editorRef}
         value={yamlContent}
         onchange={handleEditorChange}
       />
+      {/if}
     </div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="resize-handle" onmousedown={startResize} title="Drag to resize"></div>
@@ -290,6 +292,7 @@
     background: var(--color-border);
   }
 
+  .draft-error { max-height: 3em; overflow: auto; overflow-wrap: anywhere; font-size: 12px; padding-inline: 12px; color: var(--color-error-text); background: var(--color-error-bg); }
   .editor-content {
     flex: 1;
     overflow: hidden;

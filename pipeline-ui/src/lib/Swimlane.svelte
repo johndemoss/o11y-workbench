@@ -4,10 +4,14 @@
   let {
     signal,
     label,
+    stageCount,
+    hasEndpoints,
     children,
   }: {
     signal: SignalType
     label: string
+    stageCount: number
+    hasEndpoints: boolean
     children?: import('svelte').Snippet
   } = $props()
 
@@ -21,8 +25,11 @@
   aria-label="{label} pipeline"
 >
   <div class="swimlane-tag">
-    {label}
+    {label} · {stageCount} {stageCount === 1 ? 'processor' : 'processors'}
   </div>
+  {#if stageCount === 0 && hasEndpoints}
+    <div class="direct-path">Direct to exporter →</div>
+  {/if}
   {#if children}
     {@render children()}
   {/if}
@@ -39,16 +46,27 @@
     position: relative;
     border-radius: 8px;
     padding: 28px 16px 16px;
-    min-height: 148px;
+    min-height: 94px;
     width: 100%;
     box-sizing: border-box;
+  }
+
+  .direct-path {
+    position: absolute;
+    top: 44px;
+    inset-inline: 140px;
+    text-align: center;
+    border-bottom: 1px dashed currentColor;
+    color: var(--ink);
+    font-size: 11px;
+    pointer-events: none;
   }
 
   .swimlane-tag {
     position: absolute;
     top: 0;
     left: 12px;
-    font-size: 1rem;
+    font: 600 12px/1.5 var(--font-mono);
     color: var(--ink);
     font-weight: 700;
     text-transform: uppercase;

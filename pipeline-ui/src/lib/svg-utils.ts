@@ -28,19 +28,19 @@ export const RECEIVER_RIGHT = RECEIVER_DEFAULT_X + RECEIVER_DEFAULT_WIDTH // 130
 export const FIRST_STAGE_X = RECEIVER_RIGHT + MIN_GAP // 178
 
 /** Minimum width for a swimlane container. */
-export const SWIMLANE_MIN_WIDTH = 640
+export const SWIMLANE_MIN_WIDTH = 736
 
 /** Fixed card height — fits kind / name / meta without empty bottom padding. */
-export const NODE_HEIGHT = 80
+export const NODE_HEIGHT = 54
 
 /** Midline for Left/Right connection handles (half of NODE_HEIGHT). */
-export const HANDLE_TOP = NODE_HEIGHT / 2 // 40
+export const HANDLE_TOP = NODE_HEIGHT / 2
 
 /** Shared vertical origin for receiver/stage/exporter cards inside a swimlane. */
-export const NODE_Y = 32
+export const NODE_Y = 28
 
 /** Swimlane height for a single row of NODE_HEIGHT cards + lane chrome. */
-export const SWIMLANE_HEIGHT = 148
+export const SWIMLANE_HEIGHT = 94
 
 /** Right padding after the exporter card. */
 export const SWIMLANE_RIGHT_PAD = 20
@@ -56,7 +56,7 @@ export const SWIMLANE_EXTRA = RECEIVER_DEFAULT_WIDTH + MIN_GAP + RECEIVER_DEFAUL
 export function exporterXForStageCount(stageCount: number): number {
   return stageCount > 0
     ? FIRST_STAGE_X + (stageCount - 1) * STAGE_GAP_TOTAL + STAGE_WIDTH + MIN_GAP
-    : FIRST_STAGE_X
+    : SWIMLANE_MIN_WIDTH - SWIMLANE_RIGHT_PAD - RECEIVER_DEFAULT_WIDTH
 }
 
 /** Swimlane width that packs nodes tightly; min 640 leaves slack after the exporter. */

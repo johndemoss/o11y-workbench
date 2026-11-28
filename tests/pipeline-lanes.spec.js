@@ -131,6 +131,56 @@ test('a rejected YAML draft stays visible until resynced', async ({ page }) => {
   await expect(page.getByText('YAML synced', { exact: true }).filter({ visible: true })).toBeVisible();
 });
 
+test('reopening YAML cannot undo a closed-panel graph edit', async ({ page }) => {
+  await openGraph(page, 1440, 900);
+  const show = page.getByRole('button', { name: 'Show YAML' });
+  await show.click();
+  await page.getByRole('button', { name: 'Hide pipeline YAML' }).click();
+  await page.getByRole('button', { name: 'Add Transform blank stage' }).click();
+  await show.click();
+  const editor = page.locator('#yaml-panel .cm-content');
+  await expect(editor).toContainText('transform/');
+  const before = await editor.innerText();
+  await editor.press('Control+z');
+  await expect(editor).toHaveText(before, { useInnerText: true });
+  await expect(page.locator('.node-card.transform')).toHaveCount(1);
+});
+
+test('phone parser error leaves room to correct the draft', async ({ page }) => {
+  await openGraph(page, 390, 700);
+  await page.getByRole('button', { name: 'Show YAML' }).click();
+  const editor = page.locator('#yaml-panel .cm-content');
+  const yaml = await editor.innerText();
+  await editor.fill(`receivers: [${'broken '.repeat(90)}`);
+  await expect(page.locator('#yaml-panel [role="alert"]')).toBeVisible();
+  expect((await page.locator('#yaml-panel .editor-content').boundingBox()).height).toBeGreaterThan(48);
+  await editor.fill(yaml);
+  await expect(page.getByRole('button', { name: 'Hide pipeline YAML' })).toBeEnabled();
+});
+
+test('selecting a second node on a narrow graph keeps the path usable', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openGraph(page, 800, 700);
+  await page.getByRole('button', { name: 'Add Transform blank stage' }).click();
+  await page.getByRole('button', { name: 'Add Filter blank stage' }).click();
+  const graph = page.locator('.svelte-flow');
+  expect((await graph.boundingBox()).height).toBeGreaterThan(200);
+  await graph.locator('.node-card.transform').click();
+  const inspector = page.locator('[data-od-id="persistent-stage-inspector"]');
+  await expect(inspector.locator('#stage-name')).toHaveText(/^transform\//);
+  for (const selector of ['a', '.danger']) {
+    const ratio = await inspector.locator(selector).first().evaluate(el => {
+      const rgb = val => val.match(/[\d.]+/g).slice(0, 3).map(Number);
+      const luminance = val => rgb(val).map(n => n / 255).map(x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4).reduce((s, x, i) => s + x * [.2126, .7152, .0722][i], 0);
+      let bg = el;
+      while (getComputedStyle(bg).backgroundColor === 'rgba(0, 0, 0, 0)') bg = bg.parentElement;
+      const a = luminance(getComputedStyle(el).color), b = luminance(getComputedStyle(bg).backgroundColor);
+      return (Math.max(a,b) + .05) / (Math.min(a,b) + .05);
+    });
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
 test('phone palette exposes Favorites without scrolling and leaves canvas space when open', async ({ page }) => {
   await openGraph(page, 390, 700);
   const palette = page.locator('[data-od-id="stage-palette"]');

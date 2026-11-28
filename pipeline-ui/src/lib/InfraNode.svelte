@@ -29,12 +29,13 @@
   data-receiver={data.type === 'receiver' ? data.label : undefined}
 >
   {#if data.type === 'receiver'}
-    <Handle type="source" position={Position.Right} style="top: 40px" />
+    <Handle type="source" position={Position.Right} style="top: 50%" />
   {/if}
   {#if data.type === 'exporter'}
-    <Handle type="target" position={Position.Left} style="top: 40px" />
+    <Handle type="target" position={Position.Left} style="top: 50%" />
   {/if}
 
+  <strong class="node-name">{data.label}</strong>
   <div class="title-row">
     <small class="kind">{data.type}</small>
     {#if sharedCount !== null}
@@ -48,14 +49,7 @@
       </span>
     {/if}
   </div>
-  <strong class="node-name">{data.label}</strong>
-  {#if sharedCount !== null}
-    <small class="meta">shared</small>
-  {:else if data.type === 'exporter'}
-    <small class="meta">export</small>
-  {:else}
-    <small class="meta">&nbsp;</small>
-  {/if}
+
 </div>
 
 <style>
@@ -65,12 +59,11 @@
     justify-content: flex-start;
     gap: 0;
     width: 110px;
-    min-height: 80px;
-    height: 80px;
-    padding: 10px 8px;
-    border-radius: 8px;
+    height: 54px;
+    padding: 4px 8px;
+    border-radius: 4px;
     border: 1px solid var(--color-border);
-    border-top-width: 3px;
+    border-top-width: 1px;
     background: var(--color-surface);
     box-sizing: border-box;
     text-align: left;
@@ -99,8 +92,7 @@
     min-width: 0;
   }
 
-  .kind,
-  .meta {
+  .kind {
     display: block;
     font-size: 11px;
     line-height: 1.4;

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import FitOnWidthChange from './FitOnWidthChange.svelte'
+  let canvasWidth = $state(0)
   import { setContext, untrack } from 'svelte'
   import '@xyflow/svelte/dist/style.css'
   import {
@@ -243,7 +245,7 @@
       {connectError}
     </div>
   {/if}
-  <div class="svelte-flow-wrapper">
+  <div class="svelte-flow-wrapper" bind:clientWidth={canvasWidth}>
     {#key pipelineVersion}
     <SvelteFlow
       {nodeTypes}
@@ -259,7 +261,8 @@
       onnodedragstop={handleNodeDragStop}
       onpaneclick={() => onNodeSelected?.(null)}
     >
-      <Controls />
+      <FitOnWidthChange width={canvasWidth} />
+      <Controls orientation="horizontal" />
       <Background variant={BackgroundVariant.Dots} />
       {#if showMiniMap}
         <MiniMap pannable zoomable nodeStrokeColor="#334155" nodeColor="#1e293b" maskColor="rgba(0,0,0,0.7)" style="width: 120px; height: 80px;" />

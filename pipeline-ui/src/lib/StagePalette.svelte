@@ -5,14 +5,10 @@
   import { dump } from 'js-yaml'
 
   let {
-    onImport,
-    onExport,
     onSnippetView,
     onAddStage,
     targetSignal = $bindable('traces' as SignalType),
   }: {
-    onImport?: () => void
-    onExport?: () => void
     onSnippetView?: (snippet: SnippetTemplate) => void
     onAddStage?: (opts: {
       type: StageType
@@ -104,11 +100,8 @@
 
 <aside class="palette" class:favorites-open={favoritesOpen} data-od-id="stage-palette">
   <div class="palette-heading">
-    <h3 data-od-id="palette-heading">Library</h3>
-    <div class="heading-actions">
-      <button type="button" class="ghost-link" onclick={() => onImport?.()}>Import</button>
-      <button type="button" class="ghost-link" onclick={() => onExport?.()}>Export</button>
-    </div>
+    <span class="eyebrow">Stage library</span>
+    <h3 data-od-id="palette-heading">Add a processor</h3>
   </div>
 
   <div class="lane-target">
@@ -133,7 +126,6 @@
     </div>
   </div>
 
-  <div class="section-label">Blank</div>
   <div id="stage-palette" class="blank-stages">
     {#each blankStages as st}
       <button
@@ -207,6 +199,14 @@
         </div>
       {/each}
     </div>
+    {:else}
+      <div class="featured">
+        {#each SNIPPETS.slice(0, 3) as snippet}
+          <button type="button" draggable={!!getSnippetForSignal(snippet, targetSignal)} ondragstart={(e) => onDragStartSnippet(e, snippet)} onclick={() => onSnippetView?.(snippet)}>
+            <strong>{snippet.name}</strong><small>{snippet.type} · preview / add</small>
+          </button>
+        {/each}
+      </div>
     {/if}
   </section>
 </aside>
@@ -214,7 +214,7 @@
 <style>
   .palette {
     width: 220px;
-    padding: 12px 10px;
+    padding: 16px 14px;
     background: var(--color-surface-2, #162032);
     border-right: 1px solid var(--color-border);
     display: flex;
@@ -225,36 +225,19 @@
     overflow: auto;
   }
 
-  .palette-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
+  .featured button { display: block; width: 100%; text-align: left; padding: 10px 0; border: 0; border-bottom: 1px solid var(--color-border); border-radius: 0; background: transparent; font-size: 12px; }
+  .featured small { display: block; color: var(--color-text-secondary); }
+  .palette-heading { order: -3; }
+  .blank-stages { order: -2; }
+  .eyebrow { font: 600 11px var(--font-mono); color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: .09em; }
+  .lane-target { order: 1; }
+  .favorites-open .lane-target { order: -1; }
 
   .palette-heading h3 {
     margin: 0;
     font-size: 14px;
   }
 
-  .heading-actions {
-    display: inline-flex;
-    gap: 4px;
-  }
-
-  .ghost-link {
-    min-height: 28px;
-    padding: 2px 8px;
-    border: 0;
-    background: transparent;
-    color: var(--color-text-secondary);
-    font-size: 11px;
-  }
-
-  .ghost-link:hover {
-    color: var(--color-text);
-    background: var(--color-surface-hover);
-  }
 
   .lane-target {
     display: grid;
@@ -264,7 +247,6 @@
   }
 
   .lane-label,
-  .section-label,
   label {
     font-size: 11px;
     font-weight: 500;
@@ -325,6 +307,7 @@
   }
 
   .library-entries {
+    flex: none;
     border-top: 1px solid var(--color-border);
     margin-top: 4px;
     padding-top: 10px;
@@ -444,6 +427,8 @@
 
   @media (max-width: 960px) {
     .palette { width: 100%; }
+    .featured { display: none; }
+    .lane-target { order: -1; }
     .palette.favorites-open { max-height: 240px; }
     .library-cards {
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));

@@ -422,6 +422,7 @@
     <QuickTab ondraft={(yaml) => quickYaml = yaml} onrunselect={(id, payload, signal) => handleRunSelect('quick', id, payload, signal)} onresult={(r, e, id, payload, yaml, signal) => handleExecuteResult(r, e, id, payload, yaml, signal, 'quick')} />
   {:else if activeTab === 'graph'}
     <div class="graph-shell">
+      <header class="author-heading"><span>PIPELINE / AUTHORING</span><h2>Edit the pipeline</h2></header>
       <div class="layout" class:yaml-closed={!yamlOpen} class:inspecting={!!inspectorSelection} id="layout">
         <EditorPanel
           pipelines={pipelinesBySignal}
@@ -450,7 +451,7 @@
           </div>
         </div>
         {#if inspectorSelection}
-        <div inert={!draftReady}>
+        <div class="inspector-column" inert={!draftReady}>
         <StageInspector
           selection={inspectorSelection}
           pipelines={pipelinesBySignal}
@@ -600,8 +601,15 @@
     overflow: auto;
   }
 
+  .author-heading { padding: 0 4px; }
+  .author-heading span { font: 600 10px var(--font-mono); letter-spacing: .1em; color: var(--color-text-secondary); }
+  .author-heading h2 { font-size: clamp(22px, 2vw, 32px); margin: 2px 0 0; }
+  .inspector-column { min-height: 0; overflow: auto; background: var(--color-surface-2); border-inline-start: 1px solid var(--color-border); }
   .layout {
     display: grid;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    overflow: hidden;
     color-scheme: light dark;
     --color-bg: light-dark(#f2f5fb, #1a1b26);
     --color-surface: light-dark(#fff, #202332);
@@ -615,13 +623,17 @@
     --text-link: var(--focus);
     --color-error-text: light-dark(#8a284b, #ffc0d7);
     --color-error-bg: light-dark(#f9e6ec, #472e42);
+    --color-warning-text: light-dark(#694900, #f1cf82);
+    --color-warning-bg: light-dark(#fff0cc, #493b25);
+    --color-success-text: light-dark(#225638, #a9e7c4);
+    --color-success-bg: light-dark(#e2f3e9, #253c35);
     --graph-control-border: light-dark(#7688a6, #7885a9);
     --graph-traces: light-dark(#234a99, #b6ceff);
     --graph-logs: light-dark(#59358e, #dfc8ff);
     --graph-metrics: light-dark(#175671, #a9e4f5);
     color: var(--color-text);
     grid-template-columns: 360px minmax(0, 1fr);
-    gap: 12px;
+    gap: 0;
     align-items: stretch;
     flex: 1 0 400px;
     min-height: 400px;
@@ -891,9 +903,9 @@
       grid-template-columns: 1fr;
       flex-basis: auto;
       grid-template-rows: 200px 650px;
-      grid-auto-rows: minmax(240px, auto);
+      grid-auto-rows: auto;
     }
-    .layout.yaml-closed {
+    .layout.yaml-closed, .layout.yaml-closed.inspecting {
       flex-basis: auto;
       grid-template-rows: 650px;
     }

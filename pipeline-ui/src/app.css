@@ -76,8 +76,7 @@ html, body, #app {
   }
 }
 
-/* Invisible hit targets. Node components pin Left/Right handles to top:40px
-   (midline of the fixed 80px cards) so straight edges stay horizontal. */
+/* Invisible hit targets on each card's horizontal midline. */
 .svelte-flow__handle {
   opacity: 0 !important;
   border: none !important;
@@ -90,7 +89,7 @@ html, body, #app {
 
 .svelte-flow__node-stage,
 .svelte-flow__node-infra {
-  height: 80px !important;
+  height: 54px !important;
 }
 
 .svelte-flow__edge .svelte-flow__edge-textwrapper {
