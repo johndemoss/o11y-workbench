@@ -1,0 +1,15 @@
+:root { color-scheme:light; --shell-paper:#f2f5fb; --shell-surface:#fff; --shell-text:#182338; --shell-muted:#53647e; --shell-line:#cbd6e7; --shell-accent:#174db1; --shell-brand:#98550c; --shell-scheme:light; --shell-gutter:clamp(12px, 2.5vw, 40px); }
+:root[data-wb-theme=dark] { color-scheme:dark; --shell-paper:#1a1b26; --shell-surface:#202332; --shell-text:#e1e7fc; --shell-muted:#a9b6d7; --shell-line:#414866; --shell-accent:#9ebaff; --shell-brand:#ffc178; --shell-scheme:dark; }
+html[data-wb-theme] body { background:var(--shell-paper); }
+.wb-shell { margin:0; background:var(--shell-paper); color:var(--shell-text); border-bottom:1px solid var(--shell-line); font:14px/1.4 system-ui,sans-serif; color-scheme:var(--shell-scheme); }
+.wb-shell-inner { max-width:1800px; box-sizing:border-box; padding:0 var(--shell-gutter); margin:auto; display:flex; align-items:center; gap:32px; }
+.wb-wordmark { font:700 16px ui-monospace,monospace; letter-spacing:-.5px; white-space:nowrap; }
+.wb-wordmark span { color:var(--shell-brand); }
+.wb-shell nav { display:flex; gap:20px; }
+.wb-shell a { padding:16px 0 14px; border-bottom:2px solid transparent; color:var(--shell-muted); text-decoration:none; }
+.wb-shell a[aria-current] { border-color:var(--shell-accent); color:var(--shell-text); font-weight:650; }
+.wb-shell a:hover { color:var(--shell-accent); }
+.wb-shell label { display:flex; gap:6px; align-items:center; margin-left:auto; color:var(--shell-muted); font:12px ui-monospace,monospace; }
+.wb-shell select { width:auto; min-height:32px; min-width:0; margin:0; font:inherit; color:var(--shell-text); background:var(--shell-surface); padding:6px; border:1px solid var(--shell-line); border-radius:4px; }
+.wb-shell :focus-visible { outline:2px solid var(--shell-accent); outline-offset:2px; }
+@media(max-width:640px){ .wb-shell-inner { flex-wrap:wrap; gap:0; padding-top:10px; } .wb-shell nav { order:1; width:100%; } .wb-shell a { padding:12px 0 8px; } }

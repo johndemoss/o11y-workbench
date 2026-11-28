@@ -1,0 +1,33 @@
+const { test, expect } = require('@playwright/test');
+
+test('keyboard navigation keeps the selected theme across workspaces and reload', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const nav = page.getByRole('navigation', { name: 'Workbench' });
+  const dashboard = nav.getByRole('link', { name: 'Dashboard' });
+  const pipeline = nav.getByRole('link', { name: 'Pipeline Prototyper' });
+  const theme = page.getByRole('combobox', { name: 'Theme', exact: true });
+  await page.goto('/');
+  await expect(dashboard).toHaveAttribute('aria-current', 'page');
+  await expect(theme).toHaveValue('light');
+  await page.keyboard.press('Tab');
+  await expect(dashboard).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(theme).toBeFocused();
+  await theme.press('End');
+  await expect(theme).toHaveValue('dark');
+  await page.keyboard.press('Shift+Tab');
+  await expect(pipeline).toBeFocused();
+  await pipeline.press('Enter');
+  await expect(page).toHaveURL(/\/pipeline\/$/);
+  await expect(pipeline).toHaveAttribute('aria-current', 'page');
+  await expect(theme).toHaveValue('dark');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-wb-theme', 'dark');
+  await dashboard.focus();
+  await dashboard.press('Enter');
+  await expect(dashboard).toHaveAttribute('aria-current', 'page');
+  await expect(theme).toHaveValue('dark');
+  expect(errors).toEqual([]);
+});

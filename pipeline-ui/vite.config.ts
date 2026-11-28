@@ -5,6 +5,7 @@ export default defineConfig({
   base: '/pipeline/',
   plugins: [svelte()],
   server: {
+    fs: { allow: ['.', '../internal/server/web/assets'] },
     proxy: {
       '/api': { target: process.env.O11Y_VITE_API_TARGET ?? 'http://127.0.0.1:18080', changeOrigin: false }
     }

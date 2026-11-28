@@ -5,9 +5,9 @@ html, body, #app {
   height: 100%;
 }
 
-#app {
-  min-height: 100%;
-}
+body:has(> .wb-shell) { display: flex; flex-direction: column; }
+body > .wb-shell { flex: none; }
+body > .wb-shell + #app { flex: 1; height: auto; min-height: 0; }
 
 /* Thin, high-contrast scrollbars across Graph rails / panels. */
 * {

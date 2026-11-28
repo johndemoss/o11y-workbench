@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
 for (const { route, shell } of [
-  { route: '/pipeline/', shell: '.app-logo' },
+  { route: '/pipeline/', shell: '[data-od-id="pipeline-views"]' },
 ]) {
   test(`${route} executes its embedded bundle and rejects absent assets`, async ({ page, request }) => {
     const errors = [];

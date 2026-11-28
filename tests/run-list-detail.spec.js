@@ -55,7 +55,7 @@ test.describe('Run list summary + detail Get-by-id', () => {
     const desktop = page.viewportSize();
     await expect(detail.locator('#detail-id')).toHaveText(id);
     for (const colorScheme of ['dark', 'light']) {
-      await page.emulateMedia({ colorScheme });
+      await page.getByRole('combobox', { name: 'Theme', exact: true }).selectOption(colorScheme);
       await detail.locator('.detail-tab[data-tab="traces"]').click();
       await expect(detail.locator('pre')).toContainText('resourceSpans');
 

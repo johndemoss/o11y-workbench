@@ -601,8 +601,8 @@
     overflow: auto;
   }
 
-  .author-heading { padding: 0 4px; }
-  .author-heading span { font: 600 10px var(--font-mono); letter-spacing: .1em; color: var(--color-text-secondary); }
+  .author-heading { padding: 0 4px; color: var(--shell-text); }
+  .author-heading span { font: 600 10px var(--font-mono); letter-spacing: .1em; color: var(--shell-muted); }
   .author-heading h2 { font-size: clamp(22px, 2vw, 32px); margin: 2px 0 0; }
   .inspector-column { min-height: 0; overflow: auto; background: var(--color-surface-2); border-inline-start: 1px solid var(--color-border); }
   .layout {
@@ -610,7 +610,7 @@
     border: 1px solid var(--color-border);
     border-radius: 8px;
     overflow: hidden;
-    color-scheme: light dark;
+    color-scheme: var(--shell-scheme, light dark);
     --color-bg: light-dark(#f2f5fb, #1a1b26);
     --color-surface: light-dark(#fff, #202332);
     --color-surface-2: light-dark(#eaf0fa, #24283b);

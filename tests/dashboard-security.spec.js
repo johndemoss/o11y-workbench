@@ -276,7 +276,7 @@ test.describe('Dashboard HTML injection + CSP', () => {
 
     const pipelineRes = await page.goto('/pipeline/');
     expect(pipelineRes && pipelineRes.ok()).toBeTruthy();
-    await expect(page.locator('.app-logo')).toBeVisible();
+    await expect(page.locator('.wb-wordmark')).toBeVisible();
     await page.getByRole('button', { name: 'Quick' }).click();
     await expect(page.locator('[data-od-id="execution-controls"]')).toBeVisible({ timeout: 15000 });
 

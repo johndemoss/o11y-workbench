@@ -483,7 +483,7 @@
 <style>
   .results-view {
     /* Keep the design reference palette inside the evidence surface. */
-    color-scheme: light dark;
+    color-scheme: var(--shell-scheme, light dark);
     --color-bg: light-dark(#f2f5fb, #1a1b26);
     --color-surface: light-dark(#ffffff, #202332);
     --color-surface-hover: light-dark(#eaf0fa, #24283b);

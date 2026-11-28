@@ -5,22 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>o11y workbench Dashboard</title>
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="/assets/workbench-shell.css">
+<script defer src="/assets/workbench-shell.js"></script>
 <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
 
 </head>
 <body>
-<header class="brand-bar">
-  <div class="brand-bar-inner">
-    <div class="logo">
-      <img src="/assets/logo.svg" alt="o11y workbench" class="logo-img logo-xl">
-    </div>
-    <div class="signal-eq" title="Toggle party mode">
-      <div class="eq-bar eq-traces"></div>
-      <div class="eq-bar eq-logs"></div>
-      <div class="eq-bar eq-metrics"></div>
-    </div>
-  </div>
-</header>
+<header class="wb-shell"></header>
 <div class="app" id="app">
 
 <section id="config-section">
@@ -261,12 +252,6 @@
 </section>
 
 
-
-<nav class="dashboard-nav">
-  <a class="nav-tab active" href="/">Dashboard</a>
-  <a class="nav-tab" href="/pipeline/">Pipeline Prototyper</a>
-</nav>
-
 <section class="pipeline-promo">
   <div class="promo-content">
     <h2>🚀 Pipeline Prototyper</h2>
@@ -461,10 +446,11 @@
 
 </div>
 
-<script src="scripts.js"></script>
 <footer class="app-footer">
   <img src="/assets/favicon.svg" alt="" class="footer-mark" width="20" height="20">
   <span class="footer-tagline">Observe. Iterate. Improve.</span>
+  <button type="button" class="signal-eq" aria-label="Toggle party mode" title="Toggle party mode"><span class="eq-bar eq-traces"></span><span class="eq-bar eq-logs"></span><span class="eq-bar eq-metrics"></span></button>
 </footer>
+<script src="scripts.js"></script>
 </body>
 </html>

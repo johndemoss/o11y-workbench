@@ -2,9 +2,9 @@ const { test, expect } = require('@playwright/test');
 
 test.describe('Smoke Tests', () => {
 
-  test('page loads and shows logo', async ({ page }) => {
+  test('page loads and shows wordmark', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.logo-img')).toBeVisible();
+    await expect(page.locator('.wb-wordmark')).toBeVisible();
   });
 
   test('no console errors on load', async ({ page }) => {
@@ -58,26 +58,10 @@ test.describe('Smoke Tests', () => {
       await expect(favicon).toHaveAttribute('href', '/assets/favicon.svg');
     });
 
-    test('dashboard has logo image in header', async ({ page }) => {
-      await page.goto('/');
-      const logo = page.locator('.logo-img');
-      await expect(logo).toBeVisible();
-      await expect(logo).toHaveAttribute('src', '/assets/logo.svg');
-      await expect(logo).toHaveAttribute('alt', 'o11y workbench');
-    });
-
     test('pipeline UI has favicon link', async ({ page }) => {
       await page.goto('/pipeline/');
       const favicon = page.locator('link[rel="icon"]');
       await expect(favicon).toHaveAttribute('href', '/pipeline/favicon.svg');
-    });
-
-    test('pipeline UI has logo image in nav', async ({ page }) => {
-      await page.goto('/pipeline/');
-      const logo = page.locator('.app-logo');
-      await expect(logo).toBeVisible();
-      await expect(logo).toHaveAttribute('src', '/pipeline/logo.svg');
-      await expect(logo).toHaveAttribute('alt', 'o11y workbench');
     });
 
     test('empty state shows Olly mark', async ({ page }) => {
@@ -95,40 +79,8 @@ test.describe('Smoke Tests', () => {
       await page.goto('/');
       await expect(page.locator('.app-footer')).toBeVisible();
       await expect(page.locator('.footer-mark')).toBeVisible();
-    });
-
-    test('header has signal EQ bars', async ({ page }) => {
-      await page.goto('/');
-      const eq = page.locator('.signal-eq');
-      await expect(eq).toBeVisible();
-      const bars = await page.locator('.eq-bar').count();
-      expect(bars).toBe(3);
-    });
-
-    test('party hat sits above the eyes without clipping the viewport', async ({ page }) => {
-      await page.goto('/');
-      await page.locator('.signal-eq').click();
-      const logo = page.locator('.brand-bar .logo');
-      await expect.poll(() => logo.evaluate(el => getComputedStyle(el, '::after').opacity)).toBe('1');
-
-      for (const width of [420, 1365]) {
-        await page.setViewportSize({ width, height: 768 });
-        const geometry = await logo.evaluate(el => {
-          const bounds = el.getBoundingClientRect();
-          const hat = getComputedStyle(el, '::after');
-          const top = parseFloat(hat.top);
-          return {
-            tip: bounds.top + top,
-            brim: (top + parseFloat(hat.height)) / bounds.height,
-            center: (parseFloat(hat.left) + parseFloat(hat.width) / 2) / bounds.width,
-          };
-        });
-        expect(geometry.tip).toBeGreaterThanOrEqual(0);
-        expect(geometry.brim).toBeGreaterThan(0);
-        expect(geometry.brim).toBeLessThan(0.2);
-        expect(geometry.center).toBeGreaterThan(0.11);
-        expect(geometry.center).toBeLessThan(0.17);
-      }
+      await page.getByRole('button', { name: 'Toggle party mode' }).press('Enter');
+      await expect(page.locator('body')).toHaveClass(/party-mode/);
     });
 
     test('config section has signal border', async ({ page }) => {

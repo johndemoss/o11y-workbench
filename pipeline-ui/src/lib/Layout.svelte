@@ -23,19 +23,6 @@
 </script>
 
 <main class="app" data-od-id="integrated-pipeline-workspace">
-  <header class="top-nav" data-od-id="pipeline-header">
-    <div class="brand">
-      <img src="/pipeline/logo.svg" width="420" height="120" alt="o11y workbench" class="app-logo">
-      <h1 data-od-id="pipeline-title">Pipeline Prototyper</h1>
-    </div>
-    <div class="nav-right">
-      {#if versionsReady}
-        <CollectorVersionSelect />
-      {/if}
-      <a href="/" class="nav-link" data-od-id="workbench-link">← Dashboard</a>
-    </div>
-  </header>
-
   <nav class="tab-bar" aria-label="Pipeline views" data-od-id="pipeline-views">
     <button
       type="button"
@@ -61,9 +48,10 @@
     >
       Pipeline
     </button>
+    {#if versionsReady}<div class="version"><CollectorVersionSelect /></div>{/if}
   </nav>
 
-  <div class="app-body">
+  <div class="app-body" class:legacy={activeTab !== 'graph'}>
     {@render children?.()}
   </div>
 </main>
@@ -71,7 +59,7 @@
 <style>
   .app {
     font-family: var(--font-family);
-    padding: 16px;
+    padding: 0 var(--shell-gutter) 16px;
     max-width: 1800px;
     margin: 0 auto;
     height: 100%;
@@ -81,65 +69,14 @@
     box-sizing: border-box;
   }
 
-  .top-nav {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    padding: 8px 16px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    flex-shrink: 0;
-  }
-
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    min-width: 0;
-  }
-
-  .app-logo {
-    width: 210px;
-    height: 60px;
-    object-fit: contain;
-  }
-
-  .brand h1 {
-    font-size: 18px;
-    font-weight: 600;
-    margin: 0;
-    color: var(--color-text);
-  }
-
-  .nav-right {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    font-size: 12px;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-
-  .nav-link {
-    color: var(--text-link);
-    text-decoration: none;
-    font-size: 12px;
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-  }
-
-  .nav-link:hover {
-    text-decoration: underline;
-  }
-
   .tab-bar {
     display: flex;
     gap: 0;
     border-bottom: 1px solid var(--color-border);
-    margin: 16px 0;
+    background: var(--color-surface);
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 12px 0;
     flex-shrink: 0;
   }
 
@@ -173,8 +110,7 @@
     flex-direction: column;
   }
 
-  @media (max-width: 960px) {
-    .app { padding: 12px; }
-    .top-nav, .brand { flex-wrap: wrap; }
-  }
+  .legacy { background:var(--color-bg); }
+
+  .version { margin-left:auto; padding:4px 8px; }
 </style>

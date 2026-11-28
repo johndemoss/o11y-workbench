@@ -1,6 +1,6 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; line-height: 1.5; }
-.app { max-width: 1400px; margin: 0 auto; padding: 24px; }
+.app { max-width: 1800px; margin: 0 auto; padding: 16px var(--shell-gutter); }
 header { margin-bottom: 32px; }
 header .logo { display: flex; align-items: center; gap: 10px; }
 header .logo-text { font-size: 24px; font-weight: 600; color: #f1f5f9; }
@@ -56,7 +56,7 @@ section h2 { font-size: 16px; font-weight: 600; color: #f1f5f9; margin-bottom: 1
 
 /* Local adoption of docs/design-system/tokens.css. The surrounding dashboard retains its theme. */
 #detail-section {
-  color-scheme: light dark;
+  color-scheme: var(--shell-scheme, light dark);
   --wb-canvas: light-dark(#f2f5fb, #1a1b26);
   --wb-surface: light-dark(#ffffff, #202332);
   --wb-panel: light-dark(#eaf0fa, #24283b);
@@ -310,30 +310,6 @@ section h2 { font-size: 16px; font-weight: 600; color: #f1f5f9; margin-bottom: 1
 .signal-pills .pill-all { margin:0; text-decoration:none; -webkit-appearance:none; appearance:none; }
 .signal-pills .pill-all.active { background:rgba(148,163,184,0.2); border-color:#94a3b8; color:#e2e8f0; }
 
-/* --- Dashboard Navigation --- */
-.dashboard-nav {
-  display: flex;
-  gap: 0;
-  margin-bottom: 24px;
-  border-bottom: 1px solid #334155;
-}
-.nav-tab {
-  padding: 10px 20px;
-  font-size: 14px;
-  font-weight: 500;
-  color: #94a3b8;
-  text-decoration: none;
-  border-bottom: 2px solid transparent;
-  transition: all 0.15s;
-}
-.nav-tab:hover {
-  color: #e2e8f0;
-}
-.nav-tab.active {
-  color: #3b82f6;
-  border-bottom-color: #3b82f6;
-}
-
 /* --- Pipeline promo --- */
 .pipeline-promo {
   background: linear-gradient(135deg, #1e293b 0%, #1e3a5f 100%);
@@ -370,52 +346,15 @@ section h2 { font-size: 16px; font-weight: 600; color: #f1f5f9; margin-bottom: 1
   background: #2563eb;
 }
 
-/* === FULL-WIDTH BRAND BAR === */
-.brand-bar {
-  background: #1e293b;
-  border-bottom: 1px solid #334155;
-  padding: 12px 0;
-  margin-bottom: 24px;
-  width: 100%;
-  transition: border-color 0.5s;
-}
-.brand-bar-inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 0 24px;
-  width: 100%;
-}
-.brand-bar .logo-img.logo-xl {
-  height: 96px;
-  width: auto;
-  display: block;
-}
-.brand-bar .logo { position: relative; }
-
-/* Subtle teal glow behind logo */
-.brand-bar .logo::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 360px;
-  height: 120px;
-  background: radial-gradient(ellipse, rgba(20,184,166,0.06) 0%, transparent 70%);
-  pointer-events: none;
-  border-radius: 50%;
-  transition: all 0.5s;
-}
-
-/* === SIGNAL EQ BARS (party toggle, right side of brand bar) === */
+/* Footer utility: preserve the Dashboard signal animation toggle. */
 .signal-eq {
   display: flex;
   align-items: flex-end;
   gap: 3px;
-  height: 20px;
+  border: 0;
+  padding: 4px;
+  background: transparent;
+  height: 28px;
   opacity: 0.4;
   cursor: pointer;
   transition: opacity 0.3s;
@@ -437,49 +376,6 @@ section h2 { font-size: 16px; font-weight: 600; color: #f1f5f9; margin-bottom: 1
 
 /* === PARTY MODE STYLES === */
 body.party-mode .signal-eq { opacity: 0.9; }
-
-body.party-mode .brand-bar {
-  animation: party-border 3s ease-in-out infinite;
-}
-@keyframes party-border {
-  0%, 100% { border-bottom-color: #3b82f6; }
-  33% { border-bottom-color: #8b5cf6; }
-  66% { border-bottom-color: #22c55e; }
-}
-
-body.party-mode .brand-bar .logo::before {
-  animation: party-glow 2s ease-in-out infinite;
-  background: radial-gradient(ellipse, rgba(20,184,166,0.12) 0%, transparent 70%);
-}
-@keyframes party-glow {
-  0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.5; }
-  50% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
-}
-
-/* Seat the brim on the crown of the 96px-tall mascot lockup, above the eyes. */
-.brand-bar .logo::after {
-  content: '';
-  position: absolute;
-  top: -10px;
-  left: 32px;
-  width: 30px;
-  height: 26px;
-  opacity: 0;
-  transition: opacity 0.3s;
-  pointer-events: none;
-  z-index: 2;
-  clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
-  background: linear-gradient(135deg, #8b5cf6, #3b82f6, #22c55e);
-  transform-origin: bottom center;
-}
-body.party-mode .brand-bar .logo::after {
-  opacity: 1;
-  animation: hat-bounce 0.6s ease-in-out infinite;
-}
-@keyframes hat-bounce {
-  0%, 100% { transform: rotate(-5deg); }
-  50% { transform: rotate(5deg); }
-}
 
 /* Badge pulse in party mode — each signal at its own rhythm + intensity */
 body.party-mode .signal-pills label:has(input[value="traces"]:checked) {
