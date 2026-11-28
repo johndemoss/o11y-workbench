@@ -612,6 +612,10 @@
     --color-text-secondary: light-dark(#4c5d78, #a9b6d7);
     --focus: light-dark(#2057c5, #9ebaff);
     --color-info-text: var(--focus);
+    --text-link: var(--focus);
+    --color-error-text: light-dark(#8a284b, #ffc0d7);
+    --color-error-bg: light-dark(#f9e6ec, #472e42);
+    --graph-control-border: light-dark(#7688a6, #7885a9);
     --graph-traces: light-dark(#234a99, #b6ceff);
     --graph-logs: light-dark(#59358e, #dfc8ff);
     --graph-metrics: light-dark(#175671, #a9e4f5);
@@ -621,6 +625,10 @@
     align-items: stretch;
     flex: 1 0 400px;
     min-height: 400px;
+  }
+
+  .layout :global(:is(button, input, select, textarea)) {
+    --color-border: var(--graph-control-border);
   }
 
   .layout.inspecting { grid-template-columns: 360px minmax(0, 1fr) 290px; }
@@ -890,7 +898,7 @@
       grid-template-rows: 650px;
     }
     .layout :global(.graph-workspace) {
-      grid-template-rows: 200px minmax(360px, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
     }
     .layout :global(.palette) {
       width: 100%;

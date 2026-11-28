@@ -102,7 +102,7 @@
   }
 </script>
 
-<aside class="palette" data-od-id="stage-palette">
+<aside class="palette" class:favorites-open={favoritesOpen} data-od-id="stage-palette">
   <div class="palette-heading">
     <h3 data-od-id="palette-heading">Library</h3>
     <div class="heading-actions">
@@ -444,6 +444,7 @@
 
   @media (max-width: 960px) {
     .palette { width: 100%; }
+    .palette.favorites-open { max-height: 240px; }
     .library-cards {
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
     }

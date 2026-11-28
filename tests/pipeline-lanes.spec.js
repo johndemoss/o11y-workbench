@@ -131,6 +131,18 @@ test('a rejected YAML draft stays visible until resynced', async ({ page }) => {
   await expect(page.getByText('YAML synced', { exact: true }).filter({ visible: true })).toBeVisible();
 });
 
+test('phone palette exposes Favorites without scrolling and leaves canvas space when open', async ({ page }) => {
+  await openGraph(page, 390, 700);
+  const palette = page.locator('[data-od-id="stage-palette"]');
+  const favorites = palette.getByRole('button', { name: /Favorites/ });
+  const paletteBox = await palette.boundingBox();
+  const buttonBox = await favorites.boundingBox();
+  expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(paletteBox.y + paletteBox.height);
+  await favorites.click();
+  await expect(palette.getByRole('searchbox')).toBeVisible();
+  expect((await page.locator('.svelte-flow').boundingBox()).height).toBeGreaterThan(160);
+});
+
 test('narrow viewport still permits adding and editing a logs stage', async ({ page }) => {
   await openGraph(page, 800, 700);
   const palette = page.locator('[data-od-id="stage-palette"]');
