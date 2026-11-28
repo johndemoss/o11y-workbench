@@ -23,6 +23,7 @@
 </script>
 
 <main class="app" data-od-id="integrated-pipeline-workspace">
+  <h1 class="sr-only" data-od-id="pipeline-title">Pipeline Prototyper</h1>
   <nav class="tab-bar" aria-label="Pipeline views" data-od-id="pipeline-views">
     <button
       type="button"
@@ -69,11 +70,23 @@
     box-sizing: border-box;
   }
 
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .tab-bar {
+    --color-surface: var(--shell-surface);
+    --color-border: var(--shell-control);
+    --color-text: var(--shell-text);
+    --color-text-secondary: var(--shell-muted);
     display: flex;
     gap: 0;
-    border-bottom: 1px solid var(--color-border);
-    background: var(--color-surface);
+    border-bottom: 1px solid var(--shell-line);
     align-items: center;
     flex-wrap: wrap;
     margin: 12px 0;
@@ -95,12 +108,12 @@
 
   .tab-button:hover {
     color: var(--color-text);
-    background: var(--color-surface-hover);
+    background: var(--shell-surface);
   }
 
   .tab-button[aria-current='page'] {
-    border-bottom-color: var(--focus);
-    color: var(--color-info-text);
+    border-bottom-color: var(--shell-accent);
+    color: var(--shell-accent);
   }
 
   .app-body {
