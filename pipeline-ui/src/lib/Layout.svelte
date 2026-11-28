@@ -80,6 +80,7 @@
   }
 
   .tab-bar {
+    --focus: var(--shell-accent);
     --color-surface: var(--shell-surface);
     --color-border: var(--shell-control);
     --color-text: var(--shell-text);
