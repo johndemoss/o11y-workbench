@@ -161,7 +161,7 @@ export function pipelinesToFlow(
 			style: { width: `${swimlaneWidth}px`, height: `${swimlaneHeight}px` },
 			draggable: false,
 			selectable: false,
-			data: { signal, stageCount, hasEndpoints: defaultReceivers.length > 0 && defaultExporters.length > 0, label: signal.charAt(0).toUpperCase() + signal.slice(1), disabled: false },
+			data: { signal, stageCount, singleEndpointPair: defaultReceivers.length === 1 && defaultExporters.length === 1, label: signal.charAt(0).toUpperCase() + signal.slice(1), disabled: false },
 		} as any);
 
 		for (let i = 0; i < stageCount; i++) {

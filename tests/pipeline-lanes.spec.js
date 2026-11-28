@@ -131,6 +131,32 @@ test('a rejected YAML draft stays visible until resynced', async ({ page }) => {
   await expect(page.getByText('YAML synced', { exact: true }).filter({ visible: true })).toBeVisible();
 });
 
+test('showing YAML above the desktop graph keeps every lane fully on canvas', async ({ page }) => {
+  await openGraph(page, 1440, 900);
+  const canvas = page.locator('.svelte-flow');
+  const baseline = await canvas.boundingBox();
+  await page.getByRole('button', { name: 'Show YAML' }).click();
+  await expect.poll(async () => (await canvas.boundingBox()).height).toBeLessThan(baseline.height);
+  for (const signal of Object.keys(signals)) {
+    await expect.poll(async () => {
+      const box = await canvas.boundingBox();
+      const row = await lane(page, signal).boundingBox();
+      return row.x >= box.x && row.y >= box.y && row.x + row.width <= box.x + box.width && row.y + row.height <= box.y + box.height;
+    }).toBe(true);
+  }
+});
+
+test('a processor-free lane with multiple endpoints shows no single direct path', async ({ page }) => {
+  await openGraph(page, 1440, 900);
+  await expect(lane(page, 'traces')).toContainText('Direct to exporter');
+  await page.getByRole('button', { name: 'Import YAML', exact: true }).click();
+  const modal = page.locator('.config-import');
+  await modal.locator('textarea').fill('receivers: {otlp: {}, zipkin: {}}\nexporters: {debug: {}}\nservice:\n  pipelines:\n    traces: {receivers: [otlp, zipkin], exporters: [debug]}');
+  await modal.locator('.import-btn').click();
+  await expect(lane(page, 'traces')).toContainText('No processors');
+  await expect(lane(page, 'traces').locator('.direct-path')).toHaveCount(0);
+});
+
 test('reopening YAML cannot undo a closed-panel graph edit', async ({ page }) => {
   await openGraph(page, 1440, 900);
   const show = page.getByRole('button', { name: 'Show YAML' });
@@ -165,9 +191,11 @@ test('selecting a second node on a narrow graph keeps the path usable', async ({
   await page.getByRole('button', { name: 'Add Filter blank stage' }).click();
   const graph = page.locator('.svelte-flow');
   expect((await graph.boundingBox()).height).toBeGreaterThan(200);
-  await graph.locator('.node-card.transform').click();
   const inspector = page.locator('[data-od-id="persistent-stage-inspector"]');
+  await graph.locator('.node-card.transform').click();
   await expect(inspector.locator('#stage-name')).toHaveText(/^transform\//);
+  await graph.locator('.node-card.filter').click();
+  await expect(inspector.locator('#stage-name')).toHaveText(/^filter\//);
   for (const selector of ['a', '.danger']) {
     const ratio = await inspector.locator(selector).first().evaluate(el => {
       const rgb = val => val.match(/[\d.]+/g).slice(0, 3).map(Number);

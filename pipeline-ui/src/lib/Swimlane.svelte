@@ -5,13 +5,13 @@
     signal,
     label,
     stageCount,
-    hasEndpoints,
+    singleEndpointPair,
     children,
   }: {
     signal: SignalType
     label: string
     stageCount: number
-    hasEndpoints: boolean
+    singleEndpointPair: boolean
     children?: import('svelte').Snippet
   } = $props()
 
@@ -27,8 +27,8 @@
   <div class="swimlane-tag">
     {label} · {stageCount} {stageCount === 1 ? 'processor' : 'processors'}
   </div>
-  {#if stageCount === 0 && hasEndpoints}
-    <div class="direct-path">Direct to exporter →</div>
+  {#if stageCount === 0}
+    <div class="path-label" class:direct-path={singleEndpointPair}>{singleEndpointPair ? 'Direct to exporter →' : 'No processors'}</div>
   {/if}
   {#if children}
     {@render children()}
@@ -51,12 +51,12 @@
     box-sizing: border-box;
   }
 
-  .direct-path {
+  .direct-path { border-bottom: 1px dashed currentColor; }
+  .path-label {
     position: absolute;
     top: 44px;
     inset-inline: 140px;
     text-align: center;
-    border-bottom: 1px dashed currentColor;
     color: var(--ink);
     font-size: 11px;
     pointer-events: none;

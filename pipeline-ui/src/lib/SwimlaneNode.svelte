@@ -3,10 +3,10 @@
   import Swimlane from './Swimlane.svelte'
   import type { SignalType } from './types'
 
-  let { data }: NodeProps<Node<{ signal: SignalType; label: string; stageCount: number; hasEndpoints: boolean }>> = $props()
+  let { data }: NodeProps<Node<{ signal: SignalType; label: string; stageCount: number; singleEndpointPair: boolean }>> = $props()
 </script>
 
-<Swimlane signal={data.signal} label={data.label} stageCount={data.stageCount} hasEndpoints={data.hasEndpoints} />
+<Swimlane signal={data.signal} label={data.label} stageCount={data.stageCount} singleEndpointPair={data.singleEndpointPair} />
 
 <style>
   :global(.swimlane) {
