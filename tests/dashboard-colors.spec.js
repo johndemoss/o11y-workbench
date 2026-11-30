@@ -205,7 +205,7 @@ test.describe('Dashboard colours share the drawer tokens', () => {
 
       // Job states use the status tokens, never a signal colour: the violet logs token stays off the Jobs list.
       expect(await style(page.locator('.run-card.completed .status-completed').first(), ['backgroundColor'])).toEqual({ backgroundColor: await token(page, '--wb-current-text') });
-      expect(await style(page.locator('#pause-all-btn'), ['backgroundColor'])).toEqual({ backgroundColor: await token(page, '--wb-panel') });
+      expect(await style(page.locator('#pause-all-btn'), ['backgroundColor'])).toEqual({ backgroundColor: await token(page, '--wb-surface') });
       expect(await style(page.locator('#stop-all-btn'), ['backgroundColor', 'color'])).toEqual({ backgroundColor: await token(page, '--wb-error-bar'), color: await token(page, '--wb-surface') });
       const signalText = [await token(page, '--wb-traces-text'), await token(page, '--wb-logs-text'), await token(page, '--wb-metrics-text')];
       for (const state of ['pending', 'running', 'completed', 'failed', 'stopped', 'paused']) {

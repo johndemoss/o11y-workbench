@@ -6,7 +6,7 @@ header .logo { display: flex; align-items: center; gap: 10px; }
 header .logo-text { font-size: 24px; font-weight: 600; color: #f1f5f9; }
 header .logo-img { height: 32px; width: auto; }
 header p { color: var(--wb-muted); font-size: 14px; margin-top: 4px; }
-section { background: var(--wb-surface); border: 1px solid var(--wb-divider); border-radius: 8px; padding: 24px; margin-bottom: 24px; }
+section { background: var(--wb-surface); border: 1px solid var(--wb-divider); border-radius: var(--wb-radius-panel); padding: clamp(1rem, 3vw, 1.5rem); margin-bottom: 24px; }
 section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bottom: 16px; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
 .field label { display: block; font-size: 12px; font-weight: 500; color: var(--wb-muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
@@ -18,25 +18,19 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
 .btn-primary:disabled { background: var(--wb-action-fill); opacity: 0.6; cursor: not-allowed; }
 .btn-secondary { background: var(--wb-surface); color: var(--wb-text); box-shadow: inset 0 0 0 1px var(--wb-control-border); }
 .btn-secondary:hover { background: var(--wb-panel); }
+/* The drawer's attribute-table remove button. The Jobs Stop buttons share the class and take
+   the 44px .btn box in the Jobs block below instead. */
 .btn-danger { background: var(--wb-error-bar); color: var(--wb-surface); padding: 4px 10px; font-size: 12px; border: none; border-radius: 4px; font-weight: 500; cursor: pointer; transition: background 0.15s; flex-shrink: 0; }
 .btn-danger:hover { background: var(--wb-error-text); }
-.btn-pause { background: var(--wb-panel); color: var(--wb-text); box-shadow: inset 0 0 0 1px var(--wb-control-border); padding: 4px 10px; font-size: 12px; border: none; border-radius: 4px; font-weight: 500; cursor: pointer; transition: background 0.15s; flex-shrink: 0; }
-.btn-pause:hover { background: var(--wb-divider); }
-.run-list { display: flex; flex-direction: column; gap: 8px; }
-.run-card { display: flex; align-items: center; gap: 16px; padding: 12px 16px; background: var(--wb-canvas); border: 1px solid var(--wb-divider); border-radius: 6px; cursor: pointer; transition: border-color 0.15s; }
-.run-card:hover { border-color: var(--wb-focus); }
-.run-card .status { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+/* Job states, shared by the Jobs list and Run Detail. Each dot is paired with a status word. */
 .status-pending { background: var(--wb-muted); }
 .status-running { background: var(--wb-action-fill); animation: pulse 1s infinite; }
+.status-streaming { background: var(--wb-action-fill); animation: pulse 1s infinite; }
 .status-completed { background: var(--wb-current-text); }
 .status-failed { background: var(--wb-error-bar); }
 .status-stopped { background: var(--wb-stale-text); }
 .status-paused { background: var(--wb-removed-text); animation: pulse 1s infinite; }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
-.run-card .info { flex: 1; min-width: 0; }
-.run-card .info .id { font-size: 14px; font-weight: 500; }
-.run-card .info .meta { font-size: 12px; color: var(--wb-muted); margin-top: 2px; }
-.run-card .stats { display: flex; gap: 16px; font-size: 12px; color: var(--wb-muted); }
 
 /* Local adoption of docs/design-system/tokens.css, on :root so the whole Dashboard shares it.
    The shell sets color-scheme on :root, which is what light-dark() resolves against. */
@@ -92,6 +86,122 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
   outline: 2px solid var(--wb-focus);
   outline-offset: 2px;
 }
+
+/* === SHARED CONTROLS ===
+   The Generation drawer's chip and field rules sit at the top level so the Jobs list can use the
+   same controls; the rules match on either side of the drawer. */
+
+/* Signal and output chips reuse the hidden-input pill technique; the Jobs filter shares the drawer's. */
+.signal-pills,
+.gen-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.signal-pills :is(label, .pill-all),
+.gen-chips label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: var(--wb-target-min);
+  padding: 0.375rem 0.875rem;
+  margin: 0;
+  border: 1px solid var(--wb-control-border);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-surface);
+  color: var(--wb-muted);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+/* Signal chips keep an even width, so All reads with Logs. */
+.signal-pills :is(label, .pill-all) {
+  min-width: 85px;
+  appearance: none;
+  text-decoration: none;
+}
+.signal-pills :is(label, .pill-all):hover,
+.gen-chips label:hover {
+  background: var(--wb-panel);
+  color: var(--wb-text);
+}
+.signal-pills input,
+.gen-chips input {
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+.signal-pills label:has(input[value="traces"]:checked) {
+  background: var(--wb-traces-fill);
+  border-color: var(--wb-traces-text);
+  color: var(--wb-traces-text);
+}
+.signal-pills label:has(input[value="logs"]:checked) {
+  background: var(--wb-logs-fill);
+  border-color: var(--wb-logs-text);
+  color: var(--wb-logs-text);
+}
+.signal-pills label:has(input[value="metrics"]:checked) {
+  background: var(--wb-metrics-fill);
+  border-color: var(--wb-metrics-text);
+  color: var(--wb-metrics-text);
+}
+.signal-pills .pill-all.active {
+  background: var(--wb-panel);
+  border-color: var(--wb-text);
+  color: var(--wb-text);
+}
+.gen-chips label:has(input:checked) {
+  background: var(--wb-selection-fill);
+  border-color: var(--wb-focus);
+  color: var(--wb-selection-text);
+}
+
+/* Fields: the drawer and the Jobs search share one label and input box. */
+#config-section .field { min-width: 0; }
+#config-section .field label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: var(--wb-type-label);
+  font-weight: 600;
+  color: var(--wb-muted);
+  text-transform: none;
+  letter-spacing: 0;
+}
+#config-section .field :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+#config-section .attr-table input,
+#filter-search {
+  width: 100%;
+  min-height: var(--wb-target-min);
+  padding: 0.5rem 0.75rem;
+  background: var(--wb-surface);
+  color: var(--wb-text);
+  border: 1px solid var(--wb-control-border);
+  border-radius: var(--wb-radius-control);
+  font: var(--wb-type-body)/1.4 var(--wb-font-code);
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.15s;
+}
+#config-section .field :is(input, select, textarea):focus,
+#config-section .attr-table input:focus,
+#filter-search:focus {
+  border-color: var(--wb-focus);
+  box-shadow: none;
+}
+#config-section .field textarea {
+  min-height: 0;
+  font-size: var(--wb-type-label);
+  resize: vertical;
+}
+
 
 #detail-section {
   font-size: 0.9375rem;
@@ -274,9 +384,10 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
   gap: 0.5rem;
 }
 
-/* Action buttons for the heading and the drawer follow the design-system tokens. */
+/* Action buttons for the heading, the drawer and the Jobs list follow the design-system tokens. */
 .captures-heading .btn,
-#config-section .btn {
+#config-section .btn,
+#runs-section .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -308,14 +419,16 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
 /* These have a real 1px border, so they opt out of the painted ring on the base secondary. */
 .captures-heading .btn-secondary,
 #config-section .btn-secondary,
-#detail-section .btn-secondary {
+#detail-section .btn-secondary,
+#runs-section .btn-secondary {
   background: var(--wb-surface);
   border: 1px solid var(--wb-control-border);
   color: var(--wb-text);
   box-shadow: none;
 }
 .captures-heading .btn-secondary:hover,
-#config-section .btn-secondary:hover {
+#config-section .btn-secondary:hover,
+#runs-section .btn-secondary:hover {
   background: var(--wb-panel);
 }
 
@@ -338,6 +451,144 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
 }
 #config-section .gen-close:hover,
 #detail-section .detail-close:hover { background: var(--wb-panel); }
+
+/* === JOBS === */
+#runs-section {
+  font-size: var(--wb-type-body);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+
+  .jobs-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 1rem;
+  }
+  .jobs-head h2 {
+    margin: 0;
+    font-size: var(--wb-type-heading);
+    font-weight: 700;
+  }
+  .jobs-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  /* Stop all and the per-job Stop take the shared .btn box with the destructive fill. */
+  .btn-danger {
+    background: var(--wb-error-bar);
+    border: 1px solid var(--wb-error-bar);
+    color: var(--wb-surface);
+  }
+  .btn-danger:hover {
+    background: var(--wb-error-text);
+    border-color: var(--wb-error-text);
+  }
+
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+  .filter-search {
+    flex: 1 1 20rem;
+    max-width: 24rem;
+    min-width: 0;
+  }
+
+  .run-list { display: flex; flex-direction: column; gap: 0.5rem; }
+  /* A job reads like a capture-context row: dot and name, signal chips, a hint line, then its counts.
+     The dot and the status word carry the state, so there is no progress line. */
+  .run-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: "info stats actions";
+    align-items: center;
+    column-gap: 1rem;
+    padding: 0.75rem 1rem;
+    background: var(--wb-panel);
+    border: 1px solid var(--wb-divider);
+    border-radius: var(--wb-radius-control);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .run-card:is(:hover, :focus-within) { background: var(--wb-selection-fill); }
+  .run-card:is(:hover, :focus-within) :is(.meta, .stats) { color: var(--wb-selection-text); }
+  .run-card:focus-visible { outline: 2px solid var(--wb-focus); outline-offset: 2px; }
+  .run-card .info {
+    grid-area: info;
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+  .run-card .headline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    min-width: 0;
+  }
+  .run-card .status { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+  .run-card .id {
+    min-width: 0;
+    color: var(--wb-text);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+  .run-card .run-id { font-family: var(--wb-font-code); font-variant-numeric: tabular-nums; }
+  .run-card .signals { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; }
+  .run-card .meta {
+    font-size: var(--wb-type-label);
+    color: var(--wb-muted);
+    overflow-wrap: anywhere;
+  }
+  .run-card .meta span { white-space: nowrap; }
+  .run-card .stats {
+    grid-area: stats;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.25rem 1rem;
+    font-family: var(--wb-font-code);
+    font-size: var(--wb-type-label);
+    font-variant-numeric: tabular-nums;
+    color: var(--wb-muted);
+  }
+  .run-card .stats span { white-space: nowrap; }
+  .run-card .actions {
+    grid-area: actions;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+  /* Signal chips are labels, not controls: the signal tokens with the signal's name. */
+  .signal-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 0.5rem;
+    border-radius: var(--wb-radius-control);
+    font-size: var(--wb-type-label);
+    font-weight: 600;
+    line-height: 1.5rem;
+  }
+  .signal-badge.traces { background: var(--wb-traces-fill); color: var(--wb-traces-text); }
+  .signal-badge.logs { background: var(--wb-logs-fill); color: var(--wb-logs-text); }
+  .signal-badge.metrics { background: var(--wb-metrics-fill); color: var(--wb-metrics-text); }
+
+  /* A phone stacks the rows: name and chips, hint, counts, then the actions under them. The four
+     filter chips keep one row at their natural width. */
+  @media (max-width: 42rem) {
+    .filter-bar .signal-pills :is(label, .pill-all) { min-width: 0; }
+    .run-card {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "info" "stats" "actions";
+      row-gap: 0.5rem;
+    }
+    .run-card .stats { justify-content: flex-start; }
+  }
+}
 
 /* === GENERATION DRAWER === */
 @keyframes gen-slide-in {
@@ -456,39 +707,6 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
   }
   .field-wide { grid-column: 1 / -1; }
 
-  .field { min-width: 0; }
-  .field label {
-    display: block;
-    margin-bottom: 0.25rem;
-    font-size: var(--wb-type-label);
-    font-weight: 600;
-    color: var(--wb-muted);
-    text-transform: none;
-    letter-spacing: 0;
-  }
-  .field :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
-  .attr-table input {
-    width: 100%;
-    min-height: var(--wb-target-min);
-    padding: 0.5rem 0.75rem;
-    background: var(--wb-surface);
-    color: var(--wb-text);
-    border: 1px solid var(--wb-control-border);
-    border-radius: var(--wb-radius-control);
-    font: var(--wb-type-body)/1.4 var(--wb-font-code);
-    font-variant-numeric: tabular-nums;
-    transition: border-color 0.15s;
-  }
-  .field :is(input, select, textarea):focus,
-  .attr-table input:focus {
-    border-color: var(--wb-focus);
-    box-shadow: none;
-  }
-  .field textarea {
-    min-height: 0;
-    font-size: var(--wb-type-label);
-    resize: vertical;
-  }
   .field-check { display: flex; align-items: flex-end; }
   .field label.check {
     display: inline-flex;
@@ -507,73 +725,6 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
     accent-color: var(--wb-action-fill);
   }
 
-  /* Signal and output chips reuse the hidden-input pill technique. */
-  .signal-pills,
-  .gen-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-  .signal-pills :is(label, .pill-all),
-  .gen-chips label {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.375rem;
-    min-height: var(--wb-target-min);
-    padding: 0.375rem 0.875rem;
-    margin: 0;
-    border: 1px solid var(--wb-control-border);
-    border-radius: var(--wb-radius-control);
-    background: var(--wb-surface);
-    color: var(--wb-muted);
-    font-family: inherit;
-    font-size: 0.875rem;
-    font-weight: 600;
-    line-height: 1.3;
-    cursor: pointer;
-    user-select: none;
-    transition: background 0.15s, border-color 0.15s, color 0.15s;
-  }
-  .signal-pills :is(label, .pill-all):hover,
-  .gen-chips label:hover {
-    background: var(--wb-panel);
-    color: var(--wb-text);
-  }
-  .signal-pills input,
-  .gen-chips input {
-    position: absolute;
-    width: 0;
-    height: 0;
-    margin: 0;
-    overflow: hidden;
-    opacity: 0;
-  }
-  .signal-pills label:has(input[value="traces"]:checked) {
-    background: var(--wb-traces-fill);
-    border-color: var(--wb-traces-text);
-    color: var(--wb-traces-text);
-  }
-  .signal-pills label:has(input[value="logs"]:checked) {
-    background: var(--wb-logs-fill);
-    border-color: var(--wb-logs-text);
-    color: var(--wb-logs-text);
-  }
-  .signal-pills label:has(input[value="metrics"]:checked) {
-    background: var(--wb-metrics-fill);
-    border-color: var(--wb-metrics-text);
-    color: var(--wb-metrics-text);
-  }
-  .signal-pills .pill-all.active {
-    background: var(--wb-panel);
-    border-color: var(--wb-text);
-    color: var(--wb-text);
-  }
-  .gen-chips label:has(input:checked) {
-    background: var(--wb-selection-fill);
-    border-color: var(--wb-focus);
-    color: var(--wb-selection-text);
-  }
 
   /* Unlimited (0) values: the overlay covers the input; the unit stays readable. */
   .input-group {
@@ -1018,32 +1169,6 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
 .sev-bar-track.dragging { cursor:grabbing; }
 .sev-chunk { width:5%; height:100%; flex-shrink:0; }
 
-/* === SIGNAL BADGES === */
-.signal-badge { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:4px; font-size:10px; font-weight:700; letter-spacing:0; flex-shrink:0; }
-.signal-badge.traces { background:var(--wb-traces-fill); color:var(--wb-traces-text); }
-.signal-badge.logs { background:var(--wb-logs-fill); color:var(--wb-logs-text); }
-.signal-badge.both { background:linear-gradient(135deg,var(--wb-traces-fill),var(--wb-logs-fill)); color:var(--wb-logs-text); }
-.signal-badge.metrics { background:var(--wb-metrics-fill); color:var(--wb-metrics-text); }
-.signal-badge.all { background:linear-gradient(135deg,var(--wb-traces-fill),var(--wb-logs-fill),var(--wb-metrics-fill)); color:var(--wb-metrics-text); }
-
-/* === FILTER BAR === */
-.filter-bar { display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
-.filter-bar .filter-chip { padding:4px 12px; border-radius:12px; font-size:12px; font-weight:500; cursor:pointer; border:1px solid #334155; background:transparent; color:#94a3b8; transition:all 0.15s; }
-.filter-bar .filter-chip:hover { border-color:#475569; color:#e2e8f0; }
-.filter-bar .filter-chip.active { background:#3b82f6; border-color:#3b82f6; color:#fff; }
-.filter-search { flex:1; min-width:120px; padding:6px 10px; background:var(--wb-surface); border:1px solid var(--wb-control-border); border-radius:6px; color:var(--wb-text); font-size:13px; font-family:"SF Mono","Fira Code",monospace; }
-.signal-pills { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-.signal-pills label,
-.signal-pills .pill-all { display:inline-flex; align-items:center; justify-content:center; min-width:85px; padding:4px 12px; margin:0; border-radius:12px; font-size:12px; font-weight:500; cursor:pointer; border:1px solid var(--wb-control-border); background:var(--wb-surface); color:var(--wb-muted); transition:all 0.15s; user-select:none; box-sizing:border-box; line-height:1.4; font-family:inherit; }
-.signal-pills label:hover,
-.signal-pills .pill-all:hover { border-color:var(--wb-control-border); background:var(--wb-panel); color:var(--wb-text); }
-.signal-pills input[type="checkbox"] { position:absolute; opacity:0; width:0; height:0; overflow:hidden; }
-.signal-pills label:has(input[value="traces"]:checked) { background:var(--wb-traces-fill); border-color:var(--wb-traces-text); color:var(--wb-traces-text); }
-.signal-pills label:has(input[value="logs"]:checked) { background:var(--wb-logs-fill); border-color:var(--wb-logs-text); color:var(--wb-logs-text); }
-.signal-pills label:has(input[value="metrics"]:checked) { background:var(--wb-metrics-fill); border-color:var(--wb-metrics-text); color:var(--wb-metrics-text); }
-.signal-pills .pill-all { margin:0; text-decoration:none; -webkit-appearance:none; appearance:none; }
-.signal-pills .pill-all.active { background:var(--wb-panel); border-color:var(--wb-text); color:var(--wb-text); }
-
 /* --- Pipeline promo --- */
 .pipeline-promo {
   background: linear-gradient(135deg, var(--wb-selection-fill) 0%, var(--wb-surface) 100%);
@@ -1214,36 +1339,8 @@ body.party-mode .signal-pills label:has(input[value="metrics"]:checked) {
   to { opacity: 0; transform: translateY(20px); }
 }
 
-/* === SIGNAL BORDER ACCENTS === */
-section { border-left: 3px solid transparent; }
-section#runs-section    { border-left-color: var(--wb-current-text); }
+/* === SECTION ACCENTS === */
 section#ottl-section    { border-left-color: #8b5cf6; }
-section#remotetap-section { border-left-color: var(--wb-stale-text); }
-
-/* === SIGNAL GRADIENT PROGRESS === */
-.run-card { position: relative; overflow: hidden; }
-.run-card::after {
-  content: '';
-  position: absolute;
-  bottom: 0; left: 0; right: 0;
-  height: 2px;
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.3s;
-}
-.run-card.running::after {
-  transform: scaleX(1);
-  background: linear-gradient(90deg, var(--wb-action-fill), var(--wb-current-text));
-  animation: progress-slide 1.5s ease-in-out infinite;
-}
-.run-card.completed::after {
-  transform: scaleX(1);
-  background: var(--wb-current-text);
-}
-@keyframes progress-slide {
-  0%, 100% { opacity: 0.6; }
-  50% { opacity: 1; }
-}
 
 /* === FAVICON WIGGLE === */
 .favicon-wiggle link[rel="icon"] { animation: favicon-wiggle 0.3s ease-in-out 2; }

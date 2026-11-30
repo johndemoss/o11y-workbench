@@ -334,11 +334,13 @@
 </section>
 
 <section id="runs-section">
-  <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
-    <h2 style="margin-bottom:0;">Jobs</h2>
-    <button type="button" id="pause-all-btn" class="btn-pause" style="display:none" title="Applies to all running generation jobs, including filtered-out jobs">Pause All Generation Jobs</button>
-    <button type="button" id="resume-all-btn" class="btn-pause" style="display:none" title="Applies to all paused generation jobs, including filtered-out jobs">Resume All Generation Jobs</button>
-    <button type="button" id="stop-all-btn" class="btn-danger" style="display:none" title="Applies to all active generation jobs, including filtered-out jobs; live captures are stopped separately">Stop All Active Generation Jobs</button>
+  <div class="jobs-head">
+    <h2>Jobs</h2>
+    <div class="jobs-actions">
+      <button type="button" id="pause-all-btn" class="btn btn-secondary" style="display:none" title="Applies to all running generation jobs, including filtered-out jobs">Pause all</button>
+      <button type="button" id="resume-all-btn" class="btn btn-secondary" style="display:none" title="Applies to all paused generation jobs, including filtered-out jobs">Resume all</button>
+      <button type="button" id="stop-all-btn" class="btn btn-danger" style="display:none" title="Applies to all active generation jobs, including filtered-out jobs; live captures are stopped separately">Stop all</button>
+    </div>
   </div>
   <div class="filter-bar">
     <div class="signal-pills" id="run-filter-signals">

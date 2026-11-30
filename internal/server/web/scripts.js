@@ -1116,28 +1116,24 @@ function getRunSignals(r) {
   return { traces: true, logs: false, metrics: false };
 }
 
-function getSignalBadge(signals) {
-  const t = signals.traces || false;
-  const l = signals.logs || false;
-  const m = signals.metrics || false;
+const SIGNAL_NAMES = { traces: 'Traces', logs: 'Logs', metrics: 'Metrics' };
 
-  if (t && l && m) return '<span class="signal-badge all">A</span>';
-  if (t && l) return '<span class="signal-badge both">TL</span>';
-  if (t && m) return '<span class="signal-badge both" style="background:var(--wb-metrics-fill);color:var(--wb-metrics-text)">TM</span>';
-  if (l && m) return '<span class="signal-badge both" style="background:var(--wb-logs-fill);color:var(--wb-logs-text)">LM</span>';
-  if (l) return '<span class="signal-badge logs">L</span>';
-  if (m) return '<span class="signal-badge metrics">M</span>';
-  return '<span class="signal-badge traces">T</span>';
+// One chip per selected signal, named in words and coloured by its token; a job
+// with no signal selected reads as traces, like getRunSignals.
+function getSignalBadge(signals) {
+  const selected = Object.keys(SIGNAL_NAMES).filter(s => signals && signals[s]);
+  if (selected.length === 0) selected.push('traces');
+  return selected.map(s => '<span class="signal-badge ' + s + '">' + SIGNAL_NAMES[s] + '</span>').join('');
 }
 
 var _emptyStateHTML = null;
 var _runListDelegated = false;
 
+// Markup the script built itself, never job data: every top-level node of it joins the parent.
 function appendTrustedHtml(parent, html) {
   const tpl = document.createElement('template');
   tpl.innerHTML = html.trim();
-  const node = tpl.content.firstChild;
-  if (node) parent.appendChild(node);
+  parent.append(tpl.content);
 }
 
 function buildRunCard(r) {
@@ -1150,14 +1146,28 @@ function buildRunCard(r) {
   card.setAttribute('role', 'button');
   card.setAttribute('aria-label', 'Open job ' + r.id);
 
-  const signals = getRunSignals(r);
-  appendTrustedHtml(card, getSignalBadge(signals));
-
+  // The headline leads with the state dot and the job's name; the signal chips follow it.
   const statusDot = document.createElement('div');
   statusDot.className = 'status ' + statusClass(r.status);
-  card.appendChild(statusDot);
 
   const scenario = r.scenario || r.config?.scenario || '';
+  const idDiv = document.createElement('div');
+  idDiv.className = 'id';
+  const runID = document.createElement('span');
+  runID.className = 'run-id';
+  runID.textContent = r.id;
+  idDiv.appendChild(runID);
+  if (scenario) idDiv.appendChild(document.createTextNode(' \u00B7 ' + scenario));
+
+  const signals = getRunSignals(r);
+  const chips = document.createElement('span');
+  chips.className = 'signals';
+  appendTrustedHtml(chips, getSignalBadge(signals));
+
+  const headline = document.createElement('div');
+  headline.className = 'headline';
+  headline.append(statusDot, idDiv, chips);
+
   const isImported = r.source === 'import' || r.output === 'import';
   const metaParts = [formatTime(r.started_at), r.status];
   if (isImported) {
@@ -1169,16 +1179,19 @@ function buildRunCard(r) {
     var tc = r.config?.trace_count;
     if (tc !== undefined) metaParts.push((tc === 0 ? '\u221e' : tc) + ' traces');
   }
+  // Each part stays whole when the hint wraps, so a count never leaves its unit.
+  const metaDiv = document.createElement('div');
+  metaDiv.className = 'meta';
+  metaParts.forEach((part, i) => {
+    if (i) metaDiv.appendChild(document.createTextNode(' \u00B7 '));
+    const span = document.createElement('span');
+    span.textContent = part;
+    metaDiv.appendChild(span);
+  });
 
   const info = document.createElement('div');
   info.className = 'info';
-  const idDiv = document.createElement('div');
-  idDiv.className = 'id';
-  idDiv.textContent = r.id + (scenario ? ' \u00B7 ' + scenario : '');
-  const metaDiv = document.createElement('div');
-  metaDiv.className = 'meta';
-  metaDiv.textContent = metaParts.join(' \u00B7 ');
-  info.append(idDiv, metaDiv);
+  info.append(headline, metaDiv);
   card.appendChild(info);
 
   const stats = document.createElement('div');
@@ -1199,31 +1212,28 @@ function buildRunCard(r) {
     s.textContent = metricCount + (terminal ? ' metric records' : ' metrics (progress)');
     stats.appendChild(s);
   }
-  const durSpan = document.createElement('span');
-  durSpan.innerHTML = formatDuration(r.duration_ns);
-  stats.appendChild(durSpan);
+  // A job still running, or one imported without timings, has no duration to show.
+  if (r.duration_ns) {
+    const durSpan = document.createElement('span');
+    durSpan.innerHTML = formatDuration(r.duration_ns);
+    stats.appendChild(durSpan);
+  }
   card.appendChild(stats);
 
-  if (r.status === 'running') {
+  const actions = document.createElement('div');
+  actions.className = 'actions';
+  const addAction = (action, label, cls) => {
     const btn = document.createElement('button');
-    btn.className = 'btn-pause';
-    btn.dataset.runAction = 'pause';
-    btn.textContent = 'Pause';
-    card.appendChild(btn);
-  } else if (r.status === 'paused') {
-    const btn = document.createElement('button');
-    btn.className = 'btn-pause';
-    btn.dataset.runAction = 'resume';
-    btn.textContent = 'Resume';
-    card.appendChild(btn);
-  }
-  if (r.status === 'running' || r.status === 'pending' || r.status === 'paused') {
-    const btn = document.createElement('button');
-    btn.className = 'btn-danger';
-    btn.dataset.runAction = 'stop';
-    btn.textContent = 'Stop';
-    card.appendChild(btn);
-  }
+    btn.type = 'button';
+    btn.className = cls;
+    btn.dataset.runAction = action;
+    btn.textContent = label;
+    actions.appendChild(btn);
+  };
+  if (r.status === 'running') addAction('pause', 'Pause', 'btn btn-secondary');
+  else if (r.status === 'paused') addAction('resume', 'Resume', 'btn btn-secondary');
+  if (r.status === 'running' || r.status === 'pending' || r.status === 'paused') addAction('stop', 'Stop', 'btn btn-danger');
+  if (actions.childElementCount) card.appendChild(actions);
   return card;
 }
 
