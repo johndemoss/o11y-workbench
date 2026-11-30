@@ -139,6 +139,15 @@ test.describe('Generation drawer', () => {
       await expect(page.locator('#advanced-settings')).toHaveAttribute('open', '');
       await expect(page.locator('#run-status')).toHaveText('');
     }
+
+    // A press that begins inside the drawer and releases over the backdrop is a drag, not a dismissal.
+    const seed = await page.locator('#seed').boundingBox();
+    await page.mouse.move(seed.x + seed.width - 8, seed.y + seed.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(10, 300, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.locator(DIALOG)).toBeVisible();
+    await expectDraftIntact(page);
   });
 
   test('Tab wraps inside the dialog in both directions, including inside the Scenario Upload overlay', async ({ page }) => {
@@ -201,6 +210,7 @@ test.describe('Generation drawer', () => {
     await fillDraft(page);
     await page.locator('.gen-chips label', { hasText: 'Send to Collector' }).click();
     await page.locator('#insecure').uncheck();
+    await expect(page.locator('#output-explain')).toContainText('Collector endpoints');
     await expect(page.locator('#run-summary')).toHaveText('5 traces at 2/sec · 3 logs per span · 20 metrics');
     await expect(page.locator('#run-summary-detail')).toHaveText('Send to Collector · a:4317, b:4317 · TLS');
 
@@ -220,16 +230,39 @@ test.describe('Generation drawer', () => {
     await expect(page.locator('#run-btn')).toBeEnabled();
     await expect(page.locator(DIALOG)).toBeVisible();
     await expectDraftIntact(page);
-    expect(captured).toMatchObject({
+    expect(captured).toEqual({
       seed: 7,
       output: 'otlp',
+      format: 'json',
       insecure: false,
       endpoints: ['a:4317', 'b:4317'],
+      signals: { traces: true, logs: true, metrics: true },
       trace_count: 5,
       rate: 2,
-      signals: { traces: true, logs: true, metrics: true },
-      log_config: { logs_per_span: 3, attributes: [{ key: 'env', value: 'staging' }] },
-      metric_config: { metric_count: 20 },
+      duration: 0, // stop-after wins the soft mutual exclusion
+      topology: 'flat',
+      scenario: 'microservice',
+      span_count: 10,
+      scenario_span_count: 0,
+      max_depth: 5,
+      service_name: 'mock-service',
+      log_config: {
+        enabled: true,
+        logs_per_span: 3,
+        log_count: 10,
+        severity_dist: { info: 60, warn: 25, error: 12, fatal: 3 },
+        body_template: '{"message":"{{.Message}}","service":"{{.ServiceName}}","severity":"{{.Severity}}","component":"{{.Component}}"}',
+        attributes: [{ key: 'env', value: 'staging' }],
+      },
+      metric_config: {
+        enabled: true,
+        metric_count: 20,
+        gauge_ratio: 0.4,
+        sum_ratio: 0.4,
+        value_min: 0,
+        value_max: 100,
+        attributes: [],
+      },
     });
     await page.unroute('**/api/runs');
 
@@ -284,6 +317,49 @@ test.describe('Generation drawer', () => {
     await expect(page.locator('#metric-type-grid')).toBeVisible();
     await expect(page.locator('#topology')).toBeHidden();
     await expect(page.locator('#severity-grid')).toBeHidden();
+
+    // Logs per span needs both traces and logs; the record count needs logs alone.
+    await page.locator('#signal-type label', { hasText: 'Logs' }).click();
+    await expect(page.locator('#logs-per-span')).toBeHidden();
+    await expect(page.locator('#log-count')).toBeVisible();
+    await expect(page.locator('#run-summary')).toHaveText('10 logs');
+    await page.locator('#signal-type label', { hasText: 'Traces' }).click({ modifiers: ['Control'] });
+    await expect(page.locator('#logs-per-span')).toBeVisible();
+    await expect(page.locator('#run-summary')).toHaveText('Unlimited traces, no rate limit · 3 logs per span');
+  });
+
+  test('reopening while a start is in flight keeps reporting that request and starts no second job', async ({ page }) => {
+    await page.goto('/');
+    await openDrawer(page);
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    let posts = 0;
+    await page.route('**/api/runs', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      posts++;
+      await gate;
+      await route.continue();
+    });
+    const created = page.waitForResponse(res => res.url().endsWith('/api/runs') && res.request().method() === 'POST');
+    await page.locator('#run-btn').click();
+    await expect(page.locator('#run-status')).toHaveText('Starting...');
+    await expect(page.locator('#run-btn')).toBeDisabled();
+
+    await page.keyboard.press('Escape');
+    await expectDrawerClosed(page);
+    await openDrawer(page);
+    await expect(page.locator('#run-status')).toHaveText('Starting...');
+    await expect(page.locator('#run-btn')).toBeDisabled();
+
+    release();
+    const { id } = await (await created).json();
+    // The reopened drawer is a new session: it stays open, now reporting the started job.
+    await expect(page.locator('#run-status')).toHaveText(`Starting... (ID: ${id})`);
+    await expect(page.locator('#run-btn')).toBeEnabled();
+    await expect(page.locator(DIALOG)).toBeVisible();
+    await expect(page.locator(`.run-card[data-run-id="${id}"]`)).toHaveCount(1);
+    expect(posts).toBe(1);
+    await page.unroute('**/api/runs');
   });
 
   for (const { label, option, surface, border, text } of [

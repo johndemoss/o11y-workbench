@@ -673,7 +673,7 @@ section h2 { font-size: 16px; font-weight: 600; color: #f1f5f9; margin-bottom: 1
     border-radius: 4px;
     overflow: hidden;
   }
-  .sev-chunk { border-right-color: var(--wb-canvas); }
+  .sev-chunk { border-right: 1px solid var(--wb-canvas); }
   .severity-row input[type="number"] {
     width: 3.25rem;
     min-height: 0;
@@ -805,7 +805,8 @@ section h2 { font-size: 16px; font-weight: 600; color: #f1f5f9; margin-bottom: 1
 @media (prefers-reduced-motion: reduce) {
   #config-section[open],
   #config-section[open]::backdrop,
-  #config-section .gen-chevron { animation: none; transition: none; }
+  #config-section .gen-chevron,
+  #config-section .modal { animation: none; transition: none; }
 }
 .hidden { display: none; }
 .empty { text-align: center; padding: 40px 20px; color: #64748b; }

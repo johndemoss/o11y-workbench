@@ -634,6 +634,9 @@ function updateRunSummary() {
     detail = 'Local capture \u00B7 no network destination';
   }
   document.getElementById('run-summary-detail').textContent = detail;
+  document.getElementById('output-explain').textContent = readOutput() === 'otlp'
+    ? 'Send the signals to the Collector endpoints; the run is still kept in the workbench for inspection.'
+    : 'Keep the payload in the workbench for inspection, download, and replay.';
 
   const hints = [];
   if (hasTraces) hints.push('Span budget, topology, service name');
@@ -649,18 +652,25 @@ function updateRunSummary() {
 function openGenerator() {
   const dialog = generatorDialog();
   if (!dialog || dialog.open) return;
-  const statusEl = document.getElementById('run-status');
-  statusEl.textContent = '';
-  statusEl.classList.remove('error');
-  document.getElementById('run-btn').disabled = false;
+  // While a start is in flight the button and status still report that request.
+  if (!startPending) {
+    const statusEl = document.getElementById('run-status');
+    statusEl.textContent = '';
+    statusEl.classList.remove('error');
+    document.getElementById('run-btn').disabled = false;
+  }
   updateRunSummary();
   dialog.showModal();
+  generatorSession++;
   const firstChip = dialog.querySelector('#signal-type input[type="checkbox"]');
   if (firstChip) firstChip.focus();
 }
 
-// A started job takes focus once the drawer closes; dismissing returns it to the opener.
-let generatorFocusAfterClose = null;
+// The job started from the drawer takes focus once it closes (looked up by id,
+// since polling re-renders the list); dismissing returns focus to the opener.
+let generatorFocusRunID = null;
+let startPending = false;
+let generatorSession = 0;
 
 function closeGenerator() {
   const dialog = generatorDialog();
@@ -708,13 +718,14 @@ function wireGeneratorDrawer() {
   opener.addEventListener('click', openGenerator);
   document.getElementById('close-generator-btn').addEventListener('click', closeGenerator);
   document.getElementById('cancel-generator-btn').addEventListener('click', closeGenerator);
-  // A click whose target is the dialog itself landed on ::backdrop (the shell
-  // covers every pixel inside), unless it was synthesised inside the box.
+  // Only a press that began on ::backdrop dismisses: the click target of a drag
+  // that started inside the drawer is also the dialog, but it is not a dismissal.
+  let backdropPress = false;
+  dialog.addEventListener('pointerdown', (e) => { backdropPress = e.target === dialog; });
   dialog.addEventListener('click', (e) => {
-    if (e.target !== dialog) return;
-    const rect = dialog.getBoundingClientRect();
-    const inside = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
-    if (!inside) closeGenerator();
+    const dismiss = e.target === dialog && backdropPress;
+    backdropPress = false;
+    if (dismiss) closeGenerator();
   });
   // Escape closes the Scenario Upload overlay first; the next one closes the drawer.
   dialog.addEventListener('cancel', (e) => {
@@ -724,8 +735,9 @@ function wireGeneratorDrawer() {
     }
   });
   dialog.addEventListener('close', () => {
-    (generatorFocusAfterClose || opener).focus();
-    generatorFocusAfterClose = null;
+    const card = generatorFocusRunID && document.querySelector('.run-card[data-run-id="' + CSS.escape(generatorFocusRunID) + '"]');
+    (card || opener).focus();
+    generatorFocusRunID = null;
   });
   dialog.addEventListener('keydown', trapDrawerTab);
   dialog.addEventListener('input', updateRunSummary);
@@ -735,6 +747,8 @@ function wireGeneratorDrawer() {
 async function startRun() {
   const runBtn = document.getElementById('run-btn');
   runBtn.disabled = true;
+  startPending = true;
+  const session = generatorSession;
   const statusEl = document.getElementById('run-status');
   statusEl.textContent = 'Starting...';
   statusEl.classList.remove('error');
@@ -800,13 +814,17 @@ async function startRun() {
     renderRunList();
     if (!pollTimer) startPolling();
     statusEl.textContent = 'Starting... (ID: ' + run.id + ')';
-    generatorFocusAfterClose = document.querySelector('.run-card[data-run-id="' + CSS.escape(run.id) + '"]');
-    closeGenerator();
+    // A drawer dismissed and reopened meanwhile is a new session: leave it open.
+    if (session === generatorSession) {
+      generatorFocusRunID = run.id;
+      closeGenerator();
+    }
   } catch(e) {
     // Rejected input stays in the drawer for correction.
     statusEl.textContent = 'Error: ' + e.message;
     statusEl.classList.add('error');
   }
+  startPending = false;
   runBtn.disabled = false;
 }
 
