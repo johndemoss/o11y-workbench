@@ -64,13 +64,15 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
   --wb-current-text: light-dark(#225638, #a9e7c4);
   --wb-stale-fill: light-dark(#fff0cc, #493b25);
   --wb-stale-text: light-dark(#694900, #f1cf82);
+  --wb-removed-fill: light-dark(#f8e5da, #473038);
+  --wb-removed-text: light-dark(#8d391d, #ffb18b);
   --wb-error-fill: light-dark(#f9e6ec, #472e42);
   --wb-error-text: light-dark(#8a284b, #ffc0d7);
   /* Waterfall bars by nesting depth (Light, Tokyo Night); past the sixth the colors cycle.
      Depth 2 and 4 stay off the logs-violet and metrics-cyan signal colors (>= 25 dE2000 in both themes). */
   --wb-depth-0: light-dark(#234a99, #b6ceff);
   --wb-depth-1: light-dark(#b45309, #ff9e64);
-  --wb-depth-2: light-dark(#0a8a78, #36b585);
+  --wb-depth-2: light-dark(#0a8c7e, #36b585);
   --wb-depth-3: light-dark(#15803d, #9ece6a);
   --wb-depth-4: light-dark(#8f7a14, #f3f312);
   --wb-depth-5: light-dark(#a21caf, #f0a6ff);
@@ -303,8 +305,10 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
   opacity: 0.6;
   cursor: not-allowed;
 }
+/* These have a real 1px border, so they opt out of the painted ring on the base secondary. */
 .captures-heading .btn-secondary,
-#config-section .btn-secondary {
+#config-section .btn-secondary,
+#detail-section .btn-secondary {
   background: var(--wb-surface);
   border: 1px solid var(--wb-control-border);
   color: var(--wb-text);
@@ -1229,7 +1233,7 @@ section#remotetap-section { border-left-color: var(--wb-stale-text); }
 }
 .run-card.running::after {
   transform: scaleX(1);
-  background: linear-gradient(90deg, var(--wb-action-fill), var(--wb-focus), var(--wb-current-text));
+  background: linear-gradient(90deg, var(--wb-action-fill), var(--wb-current-text));
   animation: progress-slide 1.5s ease-in-out infinite;
 }
 .run-card.completed::after {

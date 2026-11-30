@@ -204,6 +204,19 @@ test.describe('Dashboard colours share the drawer tokens', () => {
       // Job states use the status tokens, never a signal colour: the violet logs token stays off the Jobs list.
       expect(await style(page.locator('.run-card.completed .status-completed').first(), ['backgroundColor'])).toEqual({ backgroundColor: await token(page, '--wb-current-text') });
       expect(await style(page.locator('#pause-all-btn'), ['backgroundColor'])).toEqual({ backgroundColor: await token(page, '--wb-panel') });
+      const signalText = [await token(page, '--wb-traces-text'), await token(page, '--wb-logs-text'), await token(page, '--wb-metrics-text')];
+      for (const state of ['pending', 'running', 'completed', 'failed', 'stopped', 'paused']) {
+        const probe = await page.evaluate(state => {
+          const el = document.createElement('i');
+          el.className = `status-${state}`;
+          document.body.appendChild(el);
+          const value = getComputedStyle(el).backgroundColor;
+          el.remove();
+          return value;
+        }, state);
+        expect(probe, `status-${state} dot`).not.toBe('rgba(0, 0, 0, 0)');
+        expect(signalText, `status-${state} dot is not a signal colour`).not.toContain(probe);
+      }
       expect(await style(page.locator('#remotetap-status'), ['color', 'backgroundColor'])).toEqual({
         color: await token(page, '--wb-muted'), backgroundColor: await token(page, '--wb-panel'),
       });
@@ -226,6 +239,10 @@ test.describe('Dashboard colours share the drawer tokens', () => {
           expect(deltaE(depths[n], value), `depth-${n} vs ${signal} in ${label}`).toBeGreaterThanOrEqual(25);
         }
         expect(deltaE(depths[n], errorBar), `depth-${n} vs error bar in ${label}`).toBeGreaterThanOrEqual(18);
+      }
+      // The six depth colours must still tell each other apart, whichever pair sits on neighbouring rows.
+      for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) {
+        expect(deltaE(depths[i], depths[j]), `depth-${i} vs depth-${j} in ${label}`).toBeGreaterThanOrEqual(15);
       }
       // Bars stay visible on the row, the selected row and the detail row in both themes.
       const backgrounds = { surface: await token(page, '--wb-surface'), selection: await token(page, '--wb-selection-fill'), canvas: await token(page, '--wb-canvas') };
