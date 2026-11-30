@@ -309,7 +309,54 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
     await expect(detail.locator('.trace-legend')).toHaveCount(0);
     await expect(detail.getByRole('button', { name: 'Expand all' })).toBeVisible();
     await expect(detail.locator('.span-subtree')).toHaveCount(0);
-    await expect(detail.locator('button.span-toggle')).toHaveCount(0);    expect(pageErrors).toEqual([]);
+    await expect(detail.locator('button.span-toggle')).toHaveCount(0);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('keeps the whole-tree actions safe on a trace with a parent loop', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    await page.goto('/');
+    // Imported OTLP can name a parent loop: loop.a and loop.b parent each other, so both
+    // show as roots that still list each other as children. top has a grandchild.
+    const id = await importOtlp(page, {
+      resourceSpans: [{
+        resource: { attributes: [{ key: 'service.name', value: { stringValue: 'loop' } }] },
+        scopeSpans: [{ scope: { name: 'loop' }, spans: [
+          { traceId: TRACE_A, spanId: 'cc00000000000001', parentSpanId: 'cc00000000000002', name: 'loop.a', startTimeUnixNano: '1710000000000000000', endTimeUnixNano: '1710000000100000000' },
+          { traceId: TRACE_A, spanId: 'cc00000000000002', parentSpanId: 'cc00000000000001', name: 'loop.b', startTimeUnixNano: '1710000000010000000', endTimeUnixNano: '1710000000090000000' },
+          { traceId: TRACE_A, spanId: 'cc00000000000003', name: 'top', startTimeUnixNano: '1710000000000000000', endTimeUnixNano: '1710000000200000000' },
+          { traceId: TRACE_A, spanId: 'cc00000000000004', parentSpanId: 'cc00000000000003', name: 'top.child', startTimeUnixNano: '1710000000010000000', endTimeUnixNano: '1710000000020000000' },
+          { traceId: TRACE_A, spanId: 'cc00000000000005', parentSpanId: 'cc00000000000004', name: 'top.grandchild', startTimeUnixNano: '1710000000015000000', endTimeUnixNano: '1710000000020000000' }
+        ] }]
+      }]
+    });
+    const { detail } = await openTracesTab(page, id);
+    await detail.locator('tr.trace-row').first().locator('.trace-open').click();
+    const spanRows = detail.locator('tr.span-row');
+    await expect(spanRows).toHaveCount(5);
+    expect(await spanRows.evaluateAll(els => els.map(el => el.querySelector('.span-open').textContent)))
+      .toEqual(['top', 'top.child', 'top.grandchild', 'loop.a', 'loop.b']);
+    // Only top has a branch deeper than one level: the loop's back edge counts for nothing, and never as NaN.
+    await expect(detail.locator('.span-subtree')).toHaveCount(1);
+    await expect(detail.locator('.span-subtree')).toHaveAttribute('aria-label', 'Collapse subtree of top (2 spans)');
+    expect(await detail.locator('[aria-label]').evaluateAll(els => els.some(el => /NaN/.test(el.getAttribute('aria-label'))))).toBe(false);
+    // Both whole-trace actions finish; loop.b hangs under loop.a once loop.a is closed, as before.
+    await detail.getByRole('button', { name: 'Collapse all' }).click();
+    await expect(spanRows).toHaveCount(2);
+    await expect(spanRow(detail, 'loop.a').locator('.span-toggle')).toHaveText('+');
+    await detail.getByRole('button', { name: 'Expand all' }).click();
+    await expect(spanRows).toHaveCount(5);
+    await spanRow(detail, 'loop.a').locator('.span-toggle').click();
+    await expect(spanRows).toHaveCount(4);
+    await expect(spanRow(detail, 'loop.b')).toHaveCount(0);
+    await spanRow(detail, 'loop.a').locator('.span-toggle').click();
+    await expect(spanRows).toHaveCount(5);
+    await detail.getByRole('button', { name: /All traces/ }).click();
+    await detail.locator('tr.trace-row').first().locator('.trace-open').click();
+    await spanRow(detail, 'top').locator('.span-subtree').press('Enter');
+    await expect(spanRows).toHaveCount(3);
+    expect(pageErrors).toEqual([]);
   });
 
   test('gives every parent a plus or minus, and a branch deeper than one level a whole-subtree control', async ({ page }) => {
@@ -464,7 +511,8 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
     // Collapse all leaves the root alone; Expand all shows every span, with no hidden limit, in well under a second.
     const expandAll = detail.getByRole('button', { name: 'Expand all' });
     const collapseAll = detail.getByRole('button', { name: 'Collapse all' });
-    await collapseAll.click();
+    await collapseAll.focus();
+    await page.keyboard.press('Enter');
     await expect(spanRows).toHaveCount(1);
     await expect(collapseAll).toBeFocused();
     await expect(spanRows.first().locator('.span-toggle')).toHaveText('+');
@@ -472,7 +520,7 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
     await expect(spanRows.first().locator('.span-subtree')).toHaveText('+ subtree');
     await expect(spanRows.first().locator('.span-subtree')).toHaveAttribute('aria-label', `Expand subtree of ${await spanRows.first().locator('.span-open').textContent()} (${total - 1} spans)`);
     await expect(detail.locator('.trace-note')).toHaveText(`${total - 1} of ${total} spans are collapsed. Expand a span to see its children, or use Expand all.`);
-    // Keyboard only, with the time measured around the control's own click handler in the page.
+    // Expand all is fired in the page so the time covers its own handler and the re-render's layout.
     await expandAll.focus();
     const expandMs = await page.evaluate(() => {
       const content = document.getElementById('detail-content');

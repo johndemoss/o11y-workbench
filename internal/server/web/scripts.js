@@ -1591,18 +1591,26 @@ function renderTraceView(trace, view) {
     const childrenShown = shown && isOpen(node);
     for (let i = node.children.length - 1; i >= 0; i--) stack.push([node.children[i], childrenShown]);
   }
+  const position = new Map(order.map((node, i) => [node, i]));
   const under = new Map();
   const wholeOpen = new Map();
+  const nested = new Map();
   for (let i = order.length - 1; i >= 0; i--) {
     const node = order[i];
     let count = 0;
     let open = isOpen(node);
+    let deep = false;
     node.children.forEach(child => {
+      // A span in a parent loop lists a root as its child; that edge was not
+      // followed on the way down, so it is left out here too.
+      if (position.get(child) <= i) return;
       count += 1 + under.get(child);
       open = open && wholeOpen.get(child);
+      deep = deep || under.get(child) > 0;
     });
     under.set(node, count);
-    wholeOpen.set(node, node.children.length ? open : true);
+    wholeOpen.set(node, count > 0 ? open : true);
+    nested.set(node, deep);
   }
   const maxDepth = trace.spans.reduce((max, n) => (n.depth > max ? n.depth : max), 0);
   const scale = trace.duration > 0n ? trace.duration : 1n;
@@ -1632,7 +1640,7 @@ function renderTraceView(trace, view) {
     // Where children have children of their own, closing them one by one is slow;
     // a second control opens or closes the whole subtree. Elsewhere it would
     // only repeat the toggle beside it.
-    if (node.children.some(child => child.children.length)) {
+    if (nested.get(node)) {
       const whole = wholeOpen.get(node);
       const count = under.get(node);
       const label = (whole ? 'Collapse' : 'Expand') + ' subtree of ' + name + ' (' + count + (count === 1 ? ' span)' : ' spans)');
@@ -1734,13 +1742,15 @@ function handleTraceAction(action, el) {
     const trace = data && groupTraces(data).find(t => t.id === view.openTraceId);
     if (!trace) return;
     const open = action === 'expand-all' ? true : action === 'collapse-all' ? false : el.getAttribute('aria-expanded') !== 'true';
-    const from = action === 'subtree' ? trace.bySpanId.get(spanId.dataset.spanId) : null;
-    const walk = node => {
-      if (!node || !node.children.length) return;
+    const pending = action === 'subtree' ? [trace.bySpanId.get(spanId.dataset.spanId)] : trace.roots.slice();
+    const seen = new Set();
+    while (pending.length) {
+      const node = pending.pop();
+      if (!node || !node.children.length || seen.has(node)) continue;
+      seen.add(node);
       view.toggled.set(node.span.spanId, open);
-      node.children.forEach(walk);
-    };
-    if (from) walk(from); else trace.roots.forEach(walk);
+      node.children.forEach(child => pending.push(child));
+    }
     renderDetail(runs[selectedRunID]);
   } else if (action === 'select') {
     const id = spanId.dataset.spanId;
