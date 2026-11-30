@@ -365,6 +365,70 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test('keeps the person\u2019s place across view changes, resizes and a job leaving the list', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    await page.goto('/');
+    const started = await page.request.post('/api/runs', {
+      data: {
+        seed: 11, trace_count: 40, rate: 0, duration: 0, topology: 'flat', scenario: 'microservice',
+        scenario_span_count: 0, span_count: 12, max_depth: 5, service_name: 'mock-service',
+        output: 'file', format: 'json', insecure: true, endpoints: [], signals: { traces: true, logs: true, metrics: false },
+        log_config: { enabled: true, logs_per_span: 2, log_count: 5, severity_dist: { info: 60, warn: 25, error: 12, fatal: 3 }, body_template: '', attributes: [] }
+      }
+    });
+    const { id } = await started.json();
+    await expect.poll(async () => (await (await page.request.get(`/api/runs/${id}`)).json()).status, { timeout: 20000 }).toBe('completed');
+    await page.reload();
+    const { card, detail } = await openTracesTab(page, id);
+    const rows = detail.locator('tr.trace-row');
+    await expect(rows).toHaveCount(40);
+
+    // Opening from a scrolled list brings the way back into view; returning brings the row back.
+    const row = rows.nth(30);
+    await row.locator('.trace-open').focus();
+    await page.keyboard.press('Enter');
+    const back = detail.getByRole('button', { name: /All traces/ });
+    await expect(back).toBeFocused();
+    const inView = async (locator) => {
+      const box = await locator.boundingBox();
+      const viewport = page.viewportSize();
+      return box.y >= 0 && box.y + box.height <= viewport.height;
+    };
+    expect(await inView(back)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(row.locator('.trace-open')).toBeFocused();
+    expect(await inView(row)).toBe(true);
+
+    // In-place re-renders keep the scroll position (toggling a span does not jump).
+    await row.locator('.trace-open').click();
+    const before = await detail.locator('tr.span-row').count();
+    await detail.locator('tr.span-row[data-depth="0"] .span-toggle').first().click();
+    expect(await detail.locator('tr.span-row').count()).toBeLessThan(before);
+
+    // Crossing the phone breakpoint on the Logs tab keeps its expanded record and focus.
+    await back.click();
+    const logsTab = detail.locator('.detail-tab[data-tab="logs"]');
+    await logsTab.click();
+    const firstLog = detail.locator('tr.log-row[data-log-idx="0"] .log-body');
+    await firstLog.click();
+    await expect(detail.locator('#log-detail-0')).toHaveClass(/open/);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize(page.viewportSize().width === 390 ? { width: 1280, height: 720 } : page.viewportSize());
+    await expect(detail.locator('#log-detail-0')).toHaveClass(/open/);
+    await expect(firstLog).toBeFocused();
+
+    // A job that left the list with a trace open: Escape closes the pane instead of stalling.
+    await logsTab.click();
+    await detail.locator('.detail-tab[data-tab="traces"]').click();
+    await rows.nth(1).locator('.trace-open').click();
+    await expect(detail.locator('.trace-waterfall')).toBeVisible();
+    await page.evaluate((id) => { delete runs[id]; lastDetailKey = ''; }, id);
+    await page.keyboard.press('Escape');
+    await expect(detail).toBeHidden();
+    expect(pageErrors).toEqual([]);
+  });
+
   test('notes when retention truncated the run, in the summary and beside the list', async ({ page }) => {
     await page.goto('/');
     const id = await importOtlp(page, ODD_OTLP);

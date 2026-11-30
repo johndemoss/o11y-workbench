@@ -1369,10 +1369,12 @@ function spanDetailColspan() {
   return narrowDetail.matches ? 2 : 3;
 }
 
-function focusDetailKey(key) {
+function focusDetailKey(key, preventScroll = true) {
   const el = document.getElementById('detail-content');
   const target = key && el.querySelector('[data-focus-key="' + CSS.escape(key) + '"]');
-  if (target) target.focus({ preventScroll: true });
+  // In-place re-renders keep the scroll position; switching between the list
+  // and a trace view scrolls the newly focused control into view.
+  if (target) target.focus({ preventScroll });
 }
 
 // OTLP JSON carries uint64 nanoseconds as decimal strings; BigInt keeps
@@ -1402,7 +1404,15 @@ function otlpData(data) {
 }
 
 function isSpanError(span) {
-  return !!span && !!span.status && span.status.code === 'STATUS_CODE_ERROR';
+  const code = span && span.status && span.status.code;
+  // protojson writes the enum name; other encoders may write its number.
+  return code === 'STATUS_CODE_ERROR' || code === 2;
+}
+
+// The parent id of a root span is empty, or all zeros from some encoders.
+function spanParentId(span) {
+  const id = span.parentSpanId;
+  return id && id !== '0000000000000000' ? id : '';
 }
 
 function spanService(resource) {
@@ -1431,9 +1441,10 @@ function groupTraces(traceData) {
   const byStart = (a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
   traces.forEach(function(trace) {
     trace.spans.forEach(function(node) {
-      const parent = node.span.parentSpanId ? trace.bySpanId.get(node.span.parentSpanId) : null;
+      const parentId = spanParentId(node.span);
+      const parent = parentId ? trace.bySpanId.get(parentId) : null;
       if (parent && parent !== node) parent.children.push(node);
-      else { trace.roots.push(node); node.parentMissing = !!node.span.parentSpanId; }
+      else { trace.roots.push(node); node.parentMissing = !!parentId; }
     });
     // Depth comes from a walk from the roots. A span whose parent is missing
     // from the capture is a root; a span in a parent loop is shown as a root too.
@@ -1582,7 +1593,7 @@ function renderTraceView(trace, view) {
         escapeAttr((open ? 'Collapse ' : 'Expand ') + node.children.length + ' children of ' + name) + '">\u25BE</button>'
       : '<span class="span-toggle" aria-hidden="true"></span>';
     html += '<button type="button" class="span-open" data-trace-action="select" data-focus-key="span:' + escapeAttr(id) + ':open"' +
-      (selected ? ' aria-expanded="true" aria-controls="span-detail"' : '') + '>' + escapeHtml(name) + '</button>';
+      (error ? ' aria-label="' + escapeAttr(name + ' (error)') + '"' : '') + (selected ? ' aria-expanded="true" aria-controls="span-detail"' : '') + '>' + escapeHtml(name) + '</button>';
     if (error) html += '<span class="severity-tag error">Error</span>';
     if (multiService) html += '<span class="span-service">' + escapeHtml(node.service || '\u2014') + '</span>';
     html += '</div></td>';
@@ -1623,7 +1634,7 @@ function renderSpanDetail(trace, node, multiService) {
     escapeHtml(ev.name || '(unnamed event)') + ((ev.attributes && ev.attributes.length) ? attrListHtml(ev.attributes) : '') + '</li>').join('');
   return '<tr class="span-detail" id="span-detail"><td colspan="' + spanDetailColspan() + '"><p class="span-facts">' + facts.map(fact => '<span class="span-fact">' + fact + '</span>').join('') + '</p>' +
     '<p class="capture-context">Span <span class="measurement">' + escapeHtml(span.spanId) + '</span>' +
-    (span.parentSpanId ? ' \u00B7 parent <span class="measurement">' + escapeHtml(span.parentSpanId) + '</span>' +
+    (spanParentId(span) ? ' \u00B7 parent <span class="measurement">' + escapeHtml(spanParentId(span)) + '</span>' +
       (node.parentMissing ? ' <span class="detail-muted">(not in this capture)</span>' : '') : '') + '</p>' +
     '<h4>Attributes</h4>' + ((span.attributes && span.attributes.length) ? attrListHtml(span.attributes) : '<p class="capture-context">None</p>') +
     '<h4>Events</h4>' + (events ? '<ul class="span-events">' + events + '</ul>' : '<p class="capture-context">None</p>') +
@@ -1636,7 +1647,7 @@ function openTrace(traceId) {
   view.openTraceId = traceId;
   view.selectedSpanId = null;
   renderDetail(runs[selectedRunID]);
-  focusDetailKey('back');
+  focusDetailKey('back', false);
 }
 
 function backToTraceList() {
@@ -1646,7 +1657,7 @@ function backToTraceList() {
   view.openTraceId = null;
   view.selectedSpanId = null;
   renderDetail(runs[selectedRunID]);
-  focusDetailKey('trace:' + traceId);
+  focusDetailKey('trace:' + traceId, false);
 }
 
 function handleTraceAction(action, el) {
@@ -2206,7 +2217,7 @@ function wireStaticDashboardUI() {
     detailSection.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       // An open trace steps back to its list first; the next Escape closes the pane.
-      if (selectedRunID && detailTab === 'traces' && traceView.runId === selectedRunID && traceView.openTraceId) backToTraceList();
+      if (selectedRunID && runs[selectedRunID] && detailTab === 'traces' && traceView.runId === selectedRunID && traceView.openTraceId) backToTraceList();
       else closeDetail();
     });
   }
@@ -2215,7 +2226,7 @@ function wireStaticDashboardUI() {
 
   // Crossing the phone breakpoint changes how many columns a span detail spans.
   narrowDetail.addEventListener('change', () => {
-    if (selectedRunID && runs[selectedRunID]) renderDetail(runs[selectedRunID]);
+    if (selectedRunID && runs[selectedRunID] && detailTab === 'traces') renderDetail(runs[selectedRunID]);
   });
 }
 
