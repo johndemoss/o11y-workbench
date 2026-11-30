@@ -27,6 +27,7 @@ async function expandAdvanced(page) {
 
 // Fill a representative draft; every value must survive closing and reopening.
 async function fillDraft(page) {
+  await page.locator('#scenario').selectOption('microservice');
   await page.locator('#seed').fill('7');
   await page.locator('#trace-count').fill('5');
   await page.locator('#rate').fill('2');
@@ -359,6 +360,34 @@ test.describe('Generation drawer', () => {
     await expect(page.locator(DIALOG)).toBeVisible();
     await expect(page.locator(`.run-card[data-run-id="${id}"]`)).toHaveCount(1);
     expect(posts).toBe(1);
+    await page.unroute('**/api/runs');
+  });
+
+  test('a start that completes after the drawer was dismissed does not steer a later dismiss', async ({ page }) => {
+    await page.goto('/');
+    await openDrawer(page);
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    await page.route('**/api/runs', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      await gate;
+      await route.continue();
+    });
+    const created = page.waitForResponse(res => res.url().endsWith('/api/runs') && res.request().method() === 'POST');
+    await page.locator('#run-btn').click();
+    await expect(page.locator('#run-status')).toHaveText('Starting...');
+
+    await page.keyboard.press('Escape');
+    await expectDrawerClosed(page);
+    release();
+    const { id } = await (await created).json();
+    await expect(page.locator(`.run-card[data-run-id="${id}"]`)).toBeVisible();
+
+    // The next dismiss is an ordinary one: focus returns to the opener, not to that job.
+    await openDrawer(page);
+    await expect(page.locator('#run-status')).toHaveText('');
+    await page.locator('#cancel-generator-btn').click();
+    await expectDrawerClosed(page);
     await page.unroute('**/api/runs');
   });
 

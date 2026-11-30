@@ -674,7 +674,10 @@ let generatorSession = 0;
 
 function closeGenerator() {
   const dialog = generatorDialog();
-  if (dialog && dialog.open) dialog.close();
+  if (!dialog || !dialog.open) return;
+  // A start that completes under the Upload overlay closes both; the overlay must not outlive the drawer.
+  closeModal('scenario-modal-overlay');
+  dialog.close();
 }
 
 // Focusable controls in tab order, scoped to an open modal overlay when one is up.
@@ -723,7 +726,9 @@ function wireGeneratorDrawer() {
   let backdropPress = false;
   dialog.addEventListener('pointerdown', (e) => { backdropPress = e.target === dialog; });
   dialog.addEventListener('click', (e) => {
-    const dismiss = e.target === dialog && backdropPress;
+    const rect = dialog.getBoundingClientRect();
+    const releasedOutside = e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom;
+    const dismiss = e.target === dialog && backdropPress && releasedOutside;
     backdropPress = false;
     if (dismiss) closeGenerator();
   });
@@ -814,8 +819,9 @@ async function startRun() {
     renderRunList();
     if (!pollTimer) startPolling();
     statusEl.textContent = 'Starting... (ID: ' + run.id + ')';
-    // A drawer dismissed and reopened meanwhile is a new session: leave it open.
-    if (session === generatorSession) {
+    // Only the open drawer that started this request closes onto its new job;
+    // one dismissed meanwhile is left to the next dismiss, which focuses the opener.
+    if (session === generatorSession && generatorDialog().open) {
       generatorFocusRunID = run.id;
       closeGenerator();
     }
