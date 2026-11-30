@@ -293,6 +293,15 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
       await spanRow(detail, 'stripe.charge').locator('.span-open').click();
       await expect(detail.locator('#span-detail .span-facts')).toContainText('Status Error');
       expect(await waterfall.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      // The detail spans the two visible columns, so the timeline keeps its width.
+      await expect(detail.locator('#span-detail > td')).toHaveAttribute('colspan', '2');
+      const timelineWidth = await waterfall.getByRole('columnheader', { name: 'Timeline' }).evaluate(el => Math.round(el.getBoundingClientRect().width));
+      expect(timelineWidth).toBeGreaterThan(100);
+      await page.setViewportSize(desktop);
+      await expect(detail.locator('#span-detail > td')).toHaveAttribute('colspan', '3');
+      await expect(spanRow(detail, 'stripe.charge').locator('.span-open')).toBeFocused();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(detail.locator('#span-detail > td')).toHaveAttribute('colspan', '2');
       await detail.getByRole('button', { name: /All traces/ }).click();
       await expect(detail.locator('tr.trace-row').first().locator('.trace-open')).toBeFocused();
       await page.setViewportSize(desktop);

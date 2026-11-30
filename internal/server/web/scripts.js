@@ -1362,6 +1362,13 @@ function detailFocusKey() {
   return content && active && content.contains(active) ? active.dataset.focusKey : null;
 }
 
+// Mirrors the stylesheet's phone breakpoint: the waterfall hides its Duration
+// column there, so a selected span's detail must span the remaining columns.
+const narrowDetail = window.matchMedia('(max-width: 42rem)');
+function spanDetailColspan() {
+  return narrowDetail.matches ? 2 : 3;
+}
+
 function focusDetailKey(key) {
   const el = document.getElementById('detail-content');
   const target = key && el.querySelector('[data-focus-key="' + CSS.escape(key) + '"]');
@@ -1614,7 +1621,7 @@ function renderSpanDetail(trace, node, multiService) {
   if (multiService) facts.push('Service <span class="measurement">' + escapeHtml(node.service || '\u2014') + '</span>');
   const events = (span.events || []).map(ev => '<li><span class="measurement">+' + formatNano(toNano(ev.timeUnixNano) - trace.start) + '</span> ' +
     escapeHtml(ev.name || '(unnamed event)') + ((ev.attributes && ev.attributes.length) ? attrListHtml(ev.attributes) : '') + '</li>').join('');
-  return '<tr class="span-detail" id="span-detail"><td colspan="3"><p class="span-facts">' + facts.map(fact => '<span class="span-fact">' + fact + '</span>').join('') + '</p>' +
+  return '<tr class="span-detail" id="span-detail"><td colspan="' + spanDetailColspan() + '"><p class="span-facts">' + facts.map(fact => '<span class="span-fact">' + fact + '</span>').join('') + '</p>' +
     '<p class="capture-context">Span <span class="measurement">' + escapeHtml(span.spanId) + '</span>' +
     (span.parentSpanId ? ' \u00B7 parent <span class="measurement">' + escapeHtml(span.parentSpanId) + '</span>' +
       (node.parentMissing ? ' <span class="detail-muted">(not in this capture)</span>' : '') : '') + '</p>' +
@@ -1688,7 +1695,7 @@ function renderDetail(r) {
   // If unchanged since last render, skip DOM replacement to preserve scroll
   // position in <pre> and the open raw-JSON disclosure.
   const view = traceViewFor(r.id);
-  const key = JSON.stringify(r) + '|' + detailTab + '|' + JSON.stringify([view.errorsOnly, view.openTraceId, view.selectedSpanId, view.rawOpen, Array.from(view.toggled)]);
+  const key = JSON.stringify(r) + '|' + detailTab + '|' + spanDetailColspan() + '|' + JSON.stringify([view.errorsOnly, view.openTraceId, view.selectedSpanId, view.rawOpen, Array.from(view.toggled)]);
   const focusKey = detailFocusKey();
   if (key === lastDetailKey) return;
   lastDetailKey = key;
@@ -2205,6 +2212,11 @@ function wireStaticDashboardUI() {
   }
 
   wireDetailContentDelegation();
+
+  // Crossing the phone breakpoint changes how many columns a span detail spans.
+  narrowDetail.addEventListener('change', () => {
+    if (selectedRunID && runs[selectedRunID]) renderDetail(runs[selectedRunID]);
+  });
 }
 
 function toggleRemotetapFilters() {
