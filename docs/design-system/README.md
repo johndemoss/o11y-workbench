@@ -33,3 +33,16 @@ Use text or icons with accessible names as well as color for each state. Target 
 | Pipeline Prototyper | Quick, Graph, and Pipeline Builder; all three signals; stage library and previews, editing and reorder; YAML import, authoring, export, and versioned Collector checks. Preserve explicit execution, stage evidence, full-payload diff, and final output. |
 
 **After that, consider net-new functionality separately.** Exact capture handoff, record lineage across multiple stages, packaged replay fixtures, a standalone Cookbook, and repeatable OTTL method profiling are concept work, not requirements or current capabilities of this reference. In particular, the existing per-stage duration is not an OTTL comparison profiler. Do not add a dormant control or fake result for a concept during adaptation.
+
+## Adoption status
+
+The Dashboard's Jobs list uses the design system's chips, cards and controls in both themes, as do the Generation drawer and Run Detail; the remaining surfaces are at the states below.
+
+| Surface | State |
+| --- | --- |
+| Shared shell | Uses its colors only |
+| Run Detail | Uses the design system |
+| Generation drawer | Uses the design system |
+| Jobs | Uses the design system |
+| Remote TAP | Uses the design system |
+| Pipeline Graph, Pipeline Results, Pipeline Quick and Builder | Not yet adapted |
