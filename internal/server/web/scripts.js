@@ -1342,7 +1342,319 @@ function closeDetail() {
 
 let detailTab = 'traces';
 
+// --- Traces tab: trace list and trace waterfall ---
+
+// Trace tab view state, kept per job like detailTab so polling re-renders keep
+// the person's place. Opening another job starts again on the list.
+let traceView = { runId: null };
+function traceViewFor(runId) {
+  if (traceView.runId !== runId) {
+    traceView = { runId: runId, errorsOnly: false, openTraceId: null, selectedSpanId: null, toggled: new Map(), rawOpen: false };
+  }
+  return traceView;
+}
+
+// Controls in the trace views carry a focus key; after the evidence element is
+// rebuilt, focus returns to the control with the same key.
+function detailFocusKey() {
+  const content = document.getElementById('detail-content');
+  const active = document.activeElement;
+  return content && active && content.contains(active) ? active.dataset.focusKey : null;
+}
+
+function focusDetailKey(key) {
+  const el = document.getElementById('detail-content');
+  const target = key && el.querySelector('[data-focus-key="' + CSS.escape(key) + '"]');
+  if (target) target.focus({ preventScroll: true });
+}
+
+// OTLP JSON carries uint64 nanoseconds as decimal strings; BigInt keeps
+// differences exact where Number would already have lost nanoseconds.
+function toNano(value) {
+  if (typeof value === 'bigint') return value;
+  if (typeof value === 'string' && /^-?\d+$/.test(value)) return BigInt(value);
+  const n = Number(value);
+  return Number.isFinite(n) ? BigInt(Math.trunc(n)) : 0n;
+}
+
+function formatNano(ns) {
+  if (ns === 0n) return '0ns';
+  const sign = ns < 0n ? '\u2212' : '';
+  const abs = ns < 0n ? -ns : ns;
+  if (abs < 1000n) return sign + abs.toString() + 'ns';
+  const n = Number(abs);
+  if (abs < 1000000n) return sign + (n / 1e3).toFixed(1) + '\u00B5s';
+  if (abs < 1000000000n) return sign + (n / 1e6).toFixed(1) + 'ms';
+  return sign + (n / 1e9).toFixed(2) + 's';
+}
+
+function otlpData(data) {
+  if (data == null) return null;
+  if (typeof data !== 'string') return data;
+  try { return JSON.parse(data); } catch (e) { return null; }
+}
+
+function isSpanError(span) {
+  return !!span && !!span.status && span.status.code === 'STATUS_CODE_ERROR';
+}
+
+function spanService(resource) {
+  const attr = ((resource && resource.attributes) || []).find(a => a.key === 'service.name');
+  return (attr && attr.value && attr.value.stringValue) || '';
+}
+
+// Groups the whole payload by trace ID: a trace's spans arrive spread over many
+// resourceSpans (one per export batch) and out of time order.
+function groupTraces(traceData) {
+  const traces = new Map();
+  ((traceData && traceData.resourceSpans) || []).forEach(function(rs) {
+    const service = spanService(rs.resource);
+    (rs.scopeSpans || []).forEach(function(ss) {
+      (ss.spans || []).forEach(function(span) {
+        let trace = traces.get(span.traceId);
+        if (!trace) traces.set(span.traceId, trace = { id: span.traceId, bySpanId: new Map(), roots: [], spans: [] });
+        if (trace.bySpanId.has(span.spanId)) return;
+        const node = { span: span, service: service, start: toNano(span.startTimeUnixNano), end: toNano(span.endTimeUnixNano),
+          children: [], depth: 0, parentMissing: false };
+        trace.bySpanId.set(span.spanId, node);
+        trace.spans.push(node);
+      });
+    });
+  });
+  const byStart = (a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
+  traces.forEach(function(trace) {
+    trace.spans.forEach(function(node) {
+      const parent = node.span.parentSpanId ? trace.bySpanId.get(node.span.parentSpanId) : null;
+      if (parent && parent !== node) parent.children.push(node);
+      else { trace.roots.push(node); node.parentMissing = !!node.span.parentSpanId; }
+    });
+    // Depth comes from a walk from the roots. A span whose parent is missing
+    // from the capture is a root; a span in a parent loop is shown as a root too.
+    const stack = trace.roots.map(node => [node, 0]);
+    const seen = new Set();
+    while (stack.length) {
+      const [node, depth] = stack.pop();
+      if (seen.has(node)) continue;
+      seen.add(node);
+      node.depth = depth;
+      node.children.sort(byStart);
+      for (let i = node.children.length - 1; i >= 0; i--) stack.push([node.children[i], depth + 1]);
+    }
+    trace.spans.forEach(function(node) {
+      if (!seen.has(node)) { node.depth = 0; node.parentMissing = true; trace.roots.push(node); }
+    });
+    trace.roots.sort(byStart);
+    trace.start = trace.spans.reduce((min, n) => (n.start < min ? n.start : min), trace.spans[0].start);
+    trace.end = trace.spans.reduce((max, n) => (n.end > max ? n.end : max), trace.spans[0].end);
+    trace.duration = trace.end > trace.start ? trace.end - trace.start : 0n;
+    trace.errorCount = trace.spans.filter(n => isSpanError(n.span)).length;
+    trace.services = Array.from(new Set(trace.spans.map(n => n.service).filter(Boolean)));
+    trace.root = trace.roots[0];
+  });
+  return Array.from(traces.values());
+}
+
+// OTLP AnyValue: strings as-is, scalars as text, aggregates bracketed.
+function otlpValueText(value) {
+  if (value == null) return '';
+  if (typeof value !== 'object') return String(value);
+  if ('stringValue' in value) return String(value.stringValue);
+  if ('intValue' in value) return String(value.intValue);
+  if ('doubleValue' in value) return String(value.doubleValue);
+  if ('boolValue' in value) return value.boolValue ? 'true' : 'false';
+  if (value.arrayValue) return '[' + (value.arrayValue.values || []).map(otlpValueText).join(', ') + ']';
+  if (value.kvlistValue) return '{' + (value.kvlistValue.values || []).map(kv => kv.key + ': ' + otlpValueText(kv.value)).join(', ') + '}';
+  if ('bytesValue' in value) return '<' + String(value.bytesValue || '').length + ' bytes>';
+  return JSON.stringify(value);
+}
+
+function attrListHtml(attributes) {
+  return '<div class="attr-list">' + attributes.map(function(attr) {
+    return '<span class="attr-item"><strong>' + escapeHtml(attr.key) + ':</strong> ' + escapeHtml(otlpValueText(attr.value)) + '</span>';
+  }).join('') + '</div>';
+}
+
+// Service column text: the first service, then how many more (the title lists all).
+function serviceLabel(services) {
+  const all = escapeAttr(services.join(', '));
+  return '<span title="' + all + '">' + escapeHtml(services[0] || '\u2014') + (services.length > 1 ? ' + ' + (services.length - 1) + ' more' : '') + '</span>';
+}
+
+function renderTraces(r) {
+  const view = traceViewFor(r.id);
+  const data = otlpData(r.trace_data);
+  if (!data) return '<div class="error">Failed to parse trace data</div>';
+  const traces = groupTraces(data);
+  if (!traces.length) return '<p class="capture-unavailable">No spans were retained in this capture.</p>';
+  const open = traces.find(t => t.id === view.openTraceId);
+  return open ? renderTraceView(open, view) : renderTraceList(r, traces, view);
+}
+
+// One row per trace: traces with errors first, then the newest. The list is
+// capped so a run with thousands of traces stays readable.
+function renderTraceList(r, traces, view) {
+  const limit = 200;
+  const all = traces.slice().sort((a, b) => ((b.errorCount > 0) - (a.errorCount > 0)) || (b.start > a.start ? 1 : b.start < a.start ? -1 : 0));
+  const shown = view.errorsOnly ? all.filter(t => t.errorCount > 0) : all;
+  const spanTotal = shown.reduce((sum, t) => sum + t.spans.length, 0);
+  const errored = shown.filter(t => t.errorCount > 0).length;
+  const summary = view.errorsOnly
+    ? shown.length + ' traces with errors (of ' + all.length + ') \u00B7 ' + spanTotal + ' spans'
+    : all.length + ' traces \u00B7 ' + spanTotal + ' spans \u00B7 ' + errored + ' with errors';
+  let html = '<div class="trace-toolbar"><p class="capture-context">' + summary + '</p>' +
+    '<label class="trace-filter"><input type="checkbox" data-trace-action="errors-only" data-focus-key="errors-only"' + (view.errorsOnly ? ' checked' : '') + '> Errors only</label></div>';
+  if (r.capture_truncated) {
+    html += '<p class="capture-context trace-note">Capture truncated: ' + escapeHtml(formatCaptureDropped(r.capture_dropped)) + ' were not retained, so these counts cover the retained spans only.</p>';
+  }
+  if (shown.length > limit) {
+    html += '<p class="capture-context trace-note">Showing the first ' + limit + ' of ' + shown.length + ' traces; traces with errors sort first.</p>';
+  }
+  const rows = shown.slice(0, limit).map(function(t) {
+    const errors = t.errorCount ? '<span class="severity-tag error">' + t.errorCount + '</span>' : '<span class="detail-muted">0</span>';
+    return '<tr class="trace-row" data-trace-id="' + escapeAttr(t.id) + '">' +
+      '<td class="trace-label"><button type="button" class="trace-open" data-trace-action="open" data-focus-key="trace:' + escapeAttr(t.id) + '">' +
+        '<span class="trace-name">' + escapeHtml(t.root.span.name || '(unnamed span)') + '</span><span class="trace-id" title="' + escapeAttr(t.id) + '">' + escapeHtml(t.id.slice(0, 12)) + '\u2026</span></button></td>' +
+      '<td class="trace-service">' + serviceLabel(t.services) + '</td>' +
+      '<td class="measurement">' + t.spans.length + '</td>' +
+      '<td class="measurement">' + errors + '</td>' +
+      '<td class="measurement">' + formatNano(t.duration) + '</td>' +
+      '<td class="measurement">' + new Date(Number(t.start / 1000000n)).toLocaleTimeString() + '</td></tr>';
+  });
+  html += buildTable('Traces', [
+    { label: 'Trace' }, { label: 'Service' }, { label: 'Spans' }, { label: 'Errors' }, { label: 'Duration' }, { label: 'Started' }
+  ], rows.join(''), 'trace-list');
+  const pretty = typeof r.trace_data === 'string' ? r.trace_data : JSON.stringify(r.trace_data, null, 2);
+  html += '<details class="trace-raw"' + (view.rawOpen ? ' open' : '') + '><summary data-focus-key="raw">Raw OTLP JSON<span class="detail-muted"> \u00B7 ' +
+    all.reduce((sum, t) => sum + t.spans.length, 0) + ' spans</span></summary>' +
+    '<pre aria-label="Trace data" tabindex="0">' + escapeHtml(pretty) + '</pre></details>';
+  return html;
+}
+
+// Nested waterfall: spans under their parents in time order, bars scaled from
+// the trace start. A large trace opens with deeper levels collapsed so thousands
+// of spans are never rendered blindly; each span with children has a toggle.
+function renderTraceView(trace, view) {
+  const large = trace.spans.length > 200;
+  const isOpen = node => {
+    const toggled = view.toggled.get(node.span.spanId);
+    return toggled === undefined ? !large || node.depth < 2 : toggled;
+  };
+  const rows = [];
+  const stack = trace.roots.slice().reverse();
+  const visited = new Set();
+  while (stack.length) {
+    const node = stack.pop();
+    if (visited.has(node)) continue;
+    visited.add(node);
+    rows.push(node);
+    if (isOpen(node)) for (let i = node.children.length - 1; i >= 0; i--) stack.push(node.children[i]);
+  }
+  const scale = trace.duration > 0n ? trace.duration : 1n;
+  const pct = x => (Number((x > 0n ? x : 0n) * 10000n / scale) / 100).toFixed(2);
+  const multiService = trace.services.length > 1;
+
+  const ticks = [0, 25, 50, 75].map(p => '<span class="span-tick" style="left:' + p + '%">' + formatNano(trace.duration * BigInt(p) / 100n) + '</span>').join('') +
+    '<span class="span-tick" style="left:100%">' + formatNano(trace.duration) + '</span>';
+  let body = '<tr class="span-axis" aria-hidden="true"><td></td><td></td><td class="span-track-cell"><div class="span-track axis">' + ticks + '</div></td></tr>';
+  body += rows.map(function(node) {
+    const id = node.span.spanId;
+    const name = node.span.name || '(unnamed span)';
+    const error = isSpanError(node.span);
+    const duration = node.end - node.start;
+    const offset = node.start > trace.start ? node.start - trace.start : 0n;
+    const open = isOpen(node);
+    const selected = view.selectedSpanId === id;
+    let html = '<tr class="span-row' + (selected ? ' selected' : '') + '" data-span-id="' + escapeAttr(id) + '" data-depth="' + node.depth + '">';
+    html += '<td class="span-label"><div class="span-label-inner" style="--depth:' + node.depth + '">';
+    html += node.children.length
+      ? '<button type="button" class="span-toggle" data-trace-action="toggle" data-focus-key="span:' + escapeAttr(id) + ':toggle" aria-expanded="' + open + '" aria-label="' +
+        escapeAttr((open ? 'Collapse ' : 'Expand ') + node.children.length + ' children of ' + name) + '">' + (open ? '\u25BE' : '\u25B8') + '</button>'
+      : '<span class="span-toggle" aria-hidden="true"></span>';
+    html += '<button type="button" class="span-open" data-trace-action="select" data-focus-key="span:' + escapeAttr(id) + ':open"' +
+      (selected ? ' aria-expanded="true" aria-controls="span-detail"' : '') + '>' + escapeHtml(name) + '</button>';
+    if (error) html += '<span class="severity-tag error">Error</span>';
+    if (multiService) html += '<span class="span-service">' + escapeHtml(node.service || '\u2014') + '</span>';
+    html += '</div></td>';
+    html += '<td class="measurement">' + formatNano(duration) + '</td>';
+    html += '<td class="span-track-cell"><div class="span-track"><span class="span-bar' + (error ? ' error' : '') + '" style="left:' + pct(offset) + '%;width:' + pct(duration) +
+      '%" title="' + escapeAttr('+' + formatNano(offset) + ' \u00B7 ' + formatNano(duration)) + '"></span></div></td></tr>';
+    if (selected) html += renderSpanDetail(trace, node, multiService);
+    return html;
+  }).join('');
+
+  let html = '<div class="trace-view-head"><button type="button" class="btn btn-secondary" data-trace-action="back" data-focus-key="back">\u2190 All traces</button>' +
+    '<h3 class="trace-title">' + escapeHtml(trace.root.span.name || '(unnamed span)') + '</h3>' +
+    '<p class="capture-context">Trace <span class="measurement">' + escapeHtml(trace.id) + '</span> \u00B7 ' +
+    (trace.services.length > 1 ? escapeHtml(trace.services.join(', ')) + ' (' + trace.services.length + ' services)' : serviceLabel(trace.services)) +
+    ' \u00B7 ' + trace.spans.length + ' spans' + (trace.roots.length > 1 ? ' \u00B7 ' + trace.roots.length + ' root spans' : '') +
+    ' \u00B7 ' + (trace.errorCount ? '<span class="severity-tag error">' + trace.errorCount + ' error' + (trace.errorCount === 1 ? '' : 's') + '</span>' : 'no errors') +
+    ' \u00B7 <span class="measurement">' + formatNano(trace.duration) + '</span></p></div>';
+  if (rows.length < trace.spans.length) {
+    html += '<p class="capture-context trace-note">' + (trace.spans.length - rows.length) + ' spans are collapsed under deeper levels; expand a span to see its children.</p>';
+  }
+  html += buildTable('Spans in trace', [{ label: 'Span' }, { label: 'Duration', width: '6rem' }, { label: 'Timeline' }], body, 'trace-waterfall');
+  return html;
+}
+
+function renderSpanDetail(trace, node, multiService) {
+  const span = node.span;
+  const status = span.status || {};
+  const statusName = status.code === 'STATUS_CODE_ERROR' ? 'Error' : status.code === 'STATUS_CODE_OK' ? 'OK' : 'Unset';
+  const facts = [
+    'Kind <span class="measurement">' + escapeHtml((span.kind || '').replace('SPAN_KIND_', '') || '\u2014') + '</span>',
+    'Status ' + (status.code === 'STATUS_CODE_ERROR' ? '<span class="severity-tag error">Error</span>' : '<span class="measurement">' + statusName + '</span>') +
+      (status.message ? ' <span class="measurement">' + escapeHtml(status.message) + '</span>' : ''),
+    'Started <span class="measurement">+' + formatNano(node.start - trace.start) + '</span>',
+    'Duration <span class="measurement">' + formatNano(node.end - node.start) + '</span>'
+  ];
+  if (multiService) facts.push('Service <span class="measurement">' + escapeHtml(node.service || '\u2014') + '</span>');
+  const events = (span.events || []).map(ev => '<li><span class="measurement">+' + formatNano(toNano(ev.timeUnixNano) - trace.start) + '</span> ' +
+    escapeHtml(ev.name || '(unnamed event)') + ((ev.attributes && ev.attributes.length) ? attrListHtml(ev.attributes) : '') + '</li>').join('');
+  return '<tr class="span-detail" id="span-detail"><td colspan="3"><p class="span-facts">' + facts.join('<span aria-hidden="true"> \u00B7 </span>') + '</p>' +
+    '<p class="capture-context">Span <span class="measurement">' + escapeHtml(span.spanId) + '</span>' +
+    (span.parentSpanId ? ' \u00B7 parent <span class="measurement">' + escapeHtml(span.parentSpanId) + '</span>' +
+      (node.parentMissing ? ' <span class="detail-muted">(not in this capture)</span>' : '') : '') + '</p>' +
+    '<h4>Attributes</h4>' + ((span.attributes && span.attributes.length) ? attrListHtml(span.attributes) : '<p class="capture-context">None</p>') +
+    '<h4>Events</h4>' + (events ? '<ul class="span-events">' + events + '</ul>' : '<p class="capture-context">None</p>') +
+    '<pre tabindex="0">' + escapeHtml(JSON.stringify(span, null, 2)) + '</pre></td></tr>';
+}
+
+function openTrace(traceId) {
+  const view = traceViewFor(selectedRunID);
+  view.openTraceId = traceId;
+  view.selectedSpanId = null;
+  renderDetail(runs[selectedRunID]);
+  focusDetailKey('back');
+}
+
+function backToTraceList() {
+  const view = traceViewFor(selectedRunID);
+  const traceId = view.openTraceId;
+  view.openTraceId = null;
+  view.selectedSpanId = null;
+  renderDetail(runs[selectedRunID]);
+  focusDetailKey('trace:' + traceId);
+}
+
+function handleTraceAction(action, el) {
+  if (!selectedRunID || !runs[selectedRunID]) return;
+  const view = traceViewFor(selectedRunID);
+  const spanId = el.closest('[data-span-id]');
+  if (action === 'open') openTrace(el.closest('[data-trace-id]').dataset.traceId);
+  else if (action === 'back') backToTraceList();
+  else if (action === 'toggle') {
+    view.toggled.set(spanId.dataset.spanId, el.getAttribute('aria-expanded') !== 'true');
+    renderDetail(runs[selectedRunID]);
+  } else if (action === 'select') {
+    const id = spanId.dataset.spanId;
+    view.selectedSpanId = view.selectedSpanId === id ? null : id;
+    renderDetail(runs[selectedRunID]);
+  }
+}
+
 function formatCaptureDropped(dropped) {
+  // The API reports one total across signals (int64).
+  if (typeof dropped === 'number') return dropped + ' items';
   if (dropped == null || typeof dropped !== 'object' || Array.isArray(dropped)) return '';
   var parts = [];
   if (dropped.traces) parts.push(dropped.traces + ' spans');
@@ -1366,9 +1678,12 @@ function appendCaptureWarning(el, r) {
 }
 
 function renderDetail(r) {
-  // Build a key from the run's mutable fields. If unchanged since last
-  // render, skip DOM replacement to preserve scroll position in <pre>.
-  const key = JSON.stringify(r) + '|' + detailTab;
+  // Build a key from the run's mutable fields and the Traces tab's view state.
+  // If unchanged since last render, skip DOM replacement to preserve scroll
+  // position in <pre> and the open raw-JSON disclosure.
+  const view = traceViewFor(r.id);
+  const key = JSON.stringify(r) + '|' + detailTab + '|' + JSON.stringify([view.errorsOnly, view.openTraceId, view.selectedSpanId, view.rawOpen, Array.from(view.toggled)]);
+  const focusKey = detailFocusKey();
   if (key === lastDetailKey) return;
   lastDetailKey = key;
 
@@ -1495,13 +1810,13 @@ function renderDetail(r) {
     }
     if (r.log_data) evidence += renderLogTable(r.log_data);
   } else if (detailTab === 'traces' && r.trace_data) {
-    const pretty = typeof r.trace_data === 'string' ? r.trace_data : JSON.stringify(r.trace_data, null, 2);
-    evidence += '<pre aria-label="Trace data" tabindex="0">' + escapeHtml(pretty) + '</pre>';
+    evidence += renderTraces(r);
   } else if (detailTab === 'metrics' && r.metric_data) {
     evidence += renderMetricTable(r.metric_data);
   }
   el.innerHTML = summaryHtml + evidence;
   if (availableTabs.includes(focusedSignal)) el.querySelector(`[data-tab="${focusedSignal}"]`).focus({preventScroll: true});
+  else if (focusKey) focusDetailKey(focusKey);
 }
 
 function switchDetailTab(tab) {
@@ -1574,13 +1889,7 @@ function renderLogTable(logData) {
       bodyHtml += '<p class="log-detail-time">Timestamp: <span class="measurement">' + ts + '</span></p>';
       bodyHtml += '<pre>' + escapeHtml(JSON.stringify(lr, null, 2)) + '</pre>';
       if (lr.attributes && lr.attributes.length) {
-        bodyHtml += '<div class="attr-list">';
-        lr.attributes.forEach(function(attr) {
-          var av = '';
-          if (attr.value) av = attr.value.stringValue || attr.value.intValue || attr.value.doubleValue || JSON.stringify(attr.value);
-          bodyHtml += '<span class="attr-item"><strong>' + escapeHtml(attr.key) + ':</strong> ' + escapeHtml(String(av)) + '</span>';
-        });
-        bodyHtml += '</div>';
+        bodyHtml += attrListHtml(lr.attributes);
       }
       bodyHtml += '</td></tr>';
     });
@@ -1733,9 +2042,36 @@ function wireDetailContentDelegation() {
       else if (action === 'stop-tap') stopTapRun(id);
       return;
     }
+    const traceAction = e.target.closest('[data-trace-action]');
+    if (traceAction) {
+      handleTraceAction(traceAction.dataset.traceAction, traceAction);
+      return;
+    }
+    // A click anywhere on a trace row opens it; anywhere on a span row selects it.
+    const traceRow = e.target.closest('tr[data-trace-id]');
+    if (traceRow) {
+      openTrace(traceRow.dataset.traceId);
+      return;
+    }
+    const spanRow = e.target.closest('tr[data-span-id]');
+    if (spanRow) {
+      handleTraceAction('select', spanRow.querySelector('.span-open'));
+      return;
+    }
     const logRow = e.target.closest('tr.log-row[data-log-idx]');
     if (logRow) toggleLogDetail(logRow, parseInt(logRow.dataset.logIdx, 10));
   });
+  el.addEventListener('change', (e) => {
+    const filter = e.target.closest('[data-trace-action="errors-only"]');
+    if (filter && selectedRunID && runs[selectedRunID]) {
+      traceViewFor(selectedRunID).errorsOnly = filter.checked;
+      renderDetail(runs[selectedRunID]);
+    }
+  });
+  // toggle does not bubble; remember the disclosure so the next re-render keeps it.
+  el.addEventListener('toggle', (e) => {
+    if (e.target.matches('details.trace-raw') && selectedRunID) traceViewFor(selectedRunID).rawOpen = e.target.open;
+  }, true);
 }
 
 function wireInfiniteField(inputId, overlayId, activateOnFocus) {
@@ -1855,7 +2191,10 @@ function wireStaticDashboardUI() {
   const detailSection = document.getElementById('detail-section');
   if (detailSection) {
     detailSection.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeDetail();
+      if (e.key !== 'Escape') return;
+      // An open trace steps back to its list first; the next Escape closes the pane.
+      if (selectedRunID && detailTab === 'traces' && traceView.runId === selectedRunID && traceView.openTraceId) backToTraceList();
+      else closeDetail();
     });
   }
 
