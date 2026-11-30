@@ -189,28 +189,28 @@
                 <div class="severity-row sev-info">
                   <label for="sev-info">INFO</label>
                   <div class="sev-bar-track">
-                    <div class="sev-bar-fill" id="sev-bar-info" style="--chunk-color:#3b82f6"></div>
+                    <div class="sev-bar-fill" id="sev-bar-info" style="--chunk-color:var(--wb-traces-text)"></div>
                   </div>
                   <input type="number" id="sev-info" min="0" max="100" value="60">
                 </div>
                 <div class="severity-row sev-warn">
                   <label for="sev-warn">WARN</label>
                   <div class="sev-bar-track">
-                    <div class="sev-bar-fill" id="sev-bar-warn" style="--chunk-color:#eab308"></div>
+                    <div class="sev-bar-fill" id="sev-bar-warn" style="--chunk-color:var(--wb-stale-text)"></div>
                   </div>
                   <input type="number" id="sev-warn" min="0" max="100" value="25">
                 </div>
                 <div class="severity-row sev-error">
                   <label for="sev-error">ERROR</label>
                   <div class="sev-bar-track">
-                    <div class="sev-bar-fill" id="sev-bar-error" style="--chunk-color:#ef4444"></div>
+                    <div class="sev-bar-fill" id="sev-bar-error" style="--chunk-color:var(--wb-error-bar)"></div>
                   </div>
                   <input type="number" id="sev-error" min="0" max="100" value="12">
                 </div>
                 <div class="severity-row sev-fatal">
                   <label for="sev-fatal">FATAL</label>
                   <div class="sev-bar-track">
-                    <div class="sev-bar-fill" id="sev-bar-fatal" style="--chunk-color:#dc2626"></div>
+                    <div class="sev-bar-fill" id="sev-bar-fatal" style="--chunk-color:var(--wb-error-text)"></div>
                   </div>
                   <input type="number" id="sev-fatal" min="0" max="100" value="3">
                 </div>
@@ -239,21 +239,21 @@
                 <div class="severity-row">
                   <label for="metric-gauge">Gauge</label>
                   <div class="sev-bar-track">
-                    <div class="sev-bar-fill" id="metric-bar-gauge" style="--chunk-color:#4ade80"></div>
+                    <div class="sev-bar-fill" id="metric-bar-gauge" style="--chunk-color:var(--wb-current-text)"></div>
                   </div>
                   <input type="number" id="metric-gauge" min="0" max="100" value="40" step="5">
                 </div>
                 <div class="severity-row">
                   <label for="metric-sum">Sum</label>
                   <div class="sev-bar-track">
-                    <div class="sev-bar-fill" id="metric-bar-sum" style="--chunk-color:#60a5fa"></div>
+                    <div class="sev-bar-fill" id="metric-bar-sum" style="--chunk-color:var(--wb-action-fill)"></div>
                   </div>
                   <input type="number" id="metric-sum" min="0" max="100" value="40" step="5">
                 </div>
                 <div class="severity-row">
                   <label for="metric-histogram">Histogram</label>
                   <div class="sev-bar-track">
-                    <div class="sev-bar-fill" id="metric-bar-histogram" style="--chunk-color:#f59e0b"></div>
+                    <div class="sev-bar-fill" id="metric-bar-histogram" style="--chunk-color:var(--wb-stale-text)"></div>
                   </div>
                   <input type="number" id="metric-histogram" min="0" max="100" value="20" step="5">
                 </div>

@@ -491,7 +491,7 @@ function updateChunkedBar(fillEl, value) {
   var remainder = v % 5;
   var chunks = fillEl.children;
   var fillColor = (fillEl.style.getPropertyValue('--chunk-color') || '').trim();
-  if (!fillColor) fillColor = '#3b82f6';
+  if (!fillColor) fillColor = 'var(--wb-action-fill)';
   for (var i = 0; i < chunks.length; i++) {
     chunks[i].className = 'sev-chunk';
     if (i < fullChunks) {
@@ -853,14 +853,14 @@ async function importTraces() {
     renderRunList();
     status.replaceChildren();
     const okSpan = document.createElement('span');
-    okSpan.style.color = '#22c55e';
+    okSpan.style.color = 'var(--wb-current-text)';
     okSpan.textContent = 'Imported ' + (run.span_count || 0) + ' spans';
     status.appendChild(okSpan);
     setTimeout(() => closeImportModal(), 800);
   } catch(e) {
     status.replaceChildren();
     const errSpan = document.createElement('span');
-    errSpan.style.color = '#ef4444';
+    errSpan.style.color = 'var(--wb-error-text)';
     errSpan.textContent = 'Error: ' + e.message;
     status.appendChild(errSpan);
   }
@@ -885,7 +885,7 @@ async function uploadScenarios() {
     });
     status.replaceChildren();
     const regSpan = document.createElement('span');
-    regSpan.style.color = '#22c55e';
+    regSpan.style.color = 'var(--wb-current-text)';
     regSpan.textContent = 'Registered: ' + (data.registered || []).join(', ');
     status.appendChild(regSpan);
     setTimeout(() => closeScenarioModal(), 800);
@@ -893,7 +893,7 @@ async function uploadScenarios() {
   } catch(e) {
     status.replaceChildren();
     const errSpan = document.createElement('span');
-    errSpan.style.color = '#ef4444';
+    errSpan.style.color = 'var(--wb-error-text)';
     errSpan.textContent = 'Error: ' + e.message;
     status.appendChild(errSpan);
   }
@@ -1123,8 +1123,8 @@ function getSignalBadge(signals) {
 
   if (t && l && m) return '<span class="signal-badge all">A</span>';
   if (t && l) return '<span class="signal-badge both">TL</span>';
-  if (t && m) return '<span class="signal-badge both" style="background:rgba(34,197,94,0.2);color:#4ade80">TM</span>';
-  if (l && m) return '<span class="signal-badge both" style="background:rgba(139,92,246,0.2);color:#c084fc">LM</span>';
+  if (t && m) return '<span class="signal-badge both" style="background:var(--wb-metrics-fill);color:var(--wb-metrics-text)">TM</span>';
+  if (l && m) return '<span class="signal-badge both" style="background:var(--wb-logs-fill);color:var(--wb-logs-text)">LM</span>';
   if (l) return '<span class="signal-badge logs">L</span>';
   if (m) return '<span class="signal-badge metrics">M</span>';
   return '<span class="signal-badge traces">T</span>';
