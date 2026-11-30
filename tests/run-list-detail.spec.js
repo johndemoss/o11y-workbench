@@ -228,4 +228,84 @@ test.describe('Run list summary + detail Get-by-id', () => {
     await expect(page.locator('#detail-content')).not.toContainText('Failed to load');
     await expect(page.locator('#detail-content')).not.toHaveText('');
   });
+
+  test('an opened job can be closed from its heading or with Escape without disturbing the job', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    await page.goto('/');
+    await page.click('#open-generator-btn');
+    await page.locator('#signal-type .pill-all').click();
+    await page.locator('#duration').fill('0');
+    await page.locator('#rate').fill('2');
+    const started = page.waitForResponse(response =>
+      isExactListRunsUrl(response.url()) && response.request().method() === 'POST'
+    );
+    await page.locator('#run-btn').click();
+    const { id } = await (await started).json();
+    const card = page.locator(`.run-card[data-run-id="${id}"]`);
+    const opener = card.locator('.info');
+    const detail = page.locator('#detail-section');
+    const close = detail.getByRole('button', { name: 'Close run detail' });
+    const jobStatus = async () => (await (await page.request.get(`/api/runs/${id}`)).json()).status;
+    const listGets = () => {
+      let count = 0;
+      const onRequest = (req) => { if (req.method() === 'GET' && isExactListRunsUrl(req.url())) count++; };
+      page.on('request', onRequest);
+      return { count: () => count, stop: () => page.off('request', onRequest) };
+    };
+
+    // Escape anywhere in the pane closes it and returns focus to the job's card.
+    await expect(card).toBeFocused();
+    await card.press('Enter');
+    await expect(detail.locator('#detail-id')).toHaveText(id);
+    await expect(detail.locator('.status-running')).toBeVisible();
+    const polls = listGets();
+    await close.focus();
+    await page.keyboard.press('Escape');
+    await expect(detail).toBeHidden();
+    await expect(card).toBeFocused();
+    // Polling carries on and leaves the closed pane alone; the job is untouched.
+    await expect.poll(polls.count, { timeout: 5000 }).toBeGreaterThanOrEqual(2);
+    polls.stop();
+    await expect(detail).toBeHidden();
+    expect(await jobStatus()).toBe('running');
+
+    // Card controls work with the pane closed; pane controls work with it open.
+    await card.getByRole('button', { name: 'Pause', exact: true }).click();
+    await expect(card.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
+    expect(await jobStatus()).toBe('paused');
+    await opener.click();
+    await expect(detail.locator('.status-paused')).toBeVisible();
+    await detail.getByRole('button', { name: 'Resume', exact: true }).click();
+    await expect(detail.locator('.status-running')).toBeVisible();
+    expect(await jobStatus()).toBe('running');
+    // The heading control is not part of the re-rendered evidence, so polling keeps its focus.
+    const rerenders = listGets();
+    await close.focus();
+    await expect.poll(rerenders.count, { timeout: 5000 }).toBeGreaterThanOrEqual(1);
+    rerenders.stop();
+    await expect(close).toBeFocused();
+    await close.click();
+    await expect(detail).toBeHidden();
+    await expect(card).toBeFocused();
+
+    // A job stopped while closed opens on its evidence; the chosen tab survives a close.
+    await card.getByRole('button', { name: 'Stop', exact: true }).click();
+    await expect.poll(jobStatus, { timeout: 10000 }).toBe('stopped');
+    await opener.click();
+    await expect(detail.locator('.capture-outcome')).toHaveText('Stopped');
+    const logsTab = detail.locator('.detail-tab[data-tab="logs"]');
+    await logsTab.click();
+    await expect(logsTab).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await expect(detail).toBeHidden();
+    await expect(card).toBeFocused();
+    await opener.click();
+    await expect(detail.locator('.capture-outcome')).toHaveText('Stopped');
+    await expect(logsTab).toHaveAttribute('aria-pressed', 'true');
+    await close.click();
+    await expect(detail).toBeHidden();
+    await expect(card).toBeFocused();
+    expect(pageErrors).toEqual([]);
+  });
 });

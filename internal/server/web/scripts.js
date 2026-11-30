@@ -1323,6 +1323,23 @@ async function showDetail(id) {
   }
 }
 
+// Closing only hides the pane: the job keeps running, and polling re-renders
+// nothing while no job is selected. Focus returns to the job's card, looked up
+// by id since polling re-renders the list.
+function closeDetail() {
+  const section = document.getElementById('detail-section');
+  if (!section || section.classList.contains('hidden')) return;
+  const id = selectedRunID;
+  selectedRunID = null;
+  detailLoading = false;
+  section.classList.add('hidden');
+  document.getElementById('detail-id').textContent = '';
+  document.getElementById('detail-content').replaceChildren();
+  const list = document.getElementById('run-list');
+  const card = (id && list.querySelector('.run-card[data-run-id="' + CSS.escape(id) + '"]')) || list.querySelector('.run-card');
+  (card || document.getElementById('filter-search')).focus();
+}
+
 let detailTab = 'traces';
 
 function formatCaptureDropped(dropped) {
@@ -1832,6 +1849,15 @@ function wireStaticDashboardUI() {
   if (rtDisconnect) rtDisconnect.addEventListener('click', disconnectRemotetap);
   const rtFiltersHeader = document.querySelector('.remotetap-filters-header');
   if (rtFiltersHeader) rtFiltersHeader.addEventListener('click', toggleRemotetapFilters);
+
+  const closeDetailBtn = document.getElementById('close-detail-btn');
+  if (closeDetailBtn) closeDetailBtn.addEventListener('click', closeDetail);
+  const detailSection = document.getElementById('detail-section');
+  if (detailSection) {
+    detailSection.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeDetail();
+    });
+  }
 
   wireDetailContentDelegation();
 }
