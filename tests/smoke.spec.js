@@ -20,8 +20,9 @@ test.describe('Smoke Tests', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Run button exists and is enabled', async ({ page }) => {
+  test('Run button exists and is enabled once the drawer is open', async ({ page }) => {
     await page.goto('/');
+    await page.click('#open-generator-btn');
     const btn = page.locator('#run-btn');
     await expect(btn).toBeVisible();
     await expect(btn).toBeEnabled();
@@ -29,13 +30,10 @@ test.describe('Smoke Tests', () => {
 
   test('Run generation creates a run with default config', async ({ page }) => {
     await page.goto('/');
-
-    // Enable traces and disable collapse
+    await page.click('#open-generator-btn');
     await page.evaluate(() => {
       const cb = document.querySelector('#signal-checkboxes input[value="traces"]');
       if (cb) cb.checked = true;
-      const area = document.getElementById('trace-config-area');
-      if (area) area.classList.remove('collapsed');
       const cnt = document.getElementById('trace-count');
       if (cnt) cnt.value = 1;
     });
@@ -83,12 +81,17 @@ test.describe('Smoke Tests', () => {
       await expect(page.locator('body')).toHaveClass(/party-mode/);
     });
 
-    test('config section has signal border', async ({ page }) => {
+    test('Config Panel is a drawer opened from the heading', async ({ page }) => {
       await page.goto('/');
-      const section = page.locator('#config-section');
-      await expect(section).toBeVisible();
-      const borderColor = await section.evaluate(el => getComputedStyle(el).borderLeftColor);
-      expect(borderColor).toBe('rgb(59, 130, 246)');
+      const drawer = page.locator('dialog#config-section');
+      await expect(drawer).not.toBeVisible();
+      await page.locator('#open-generator-btn').click();
+      await expect(drawer).toBeVisible();
+      await expect(drawer).toHaveAttribute('open', '');
+      await expect(page.locator('#signal-type input[value="traces"]')).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(drawer).not.toBeVisible();
+      await expect(page.locator('#open-generator-btn')).toBeFocused();
     });
 
   });

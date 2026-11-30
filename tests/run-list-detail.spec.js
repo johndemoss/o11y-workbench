@@ -26,6 +26,7 @@ test.describe('Run list summary + detail Get-by-id', () => {
     const pageErrors = [];
     page.on('pageerror', error => pageErrors.push(error.message));
     await page.goto('/');
+    await page.click('#open-generator-btn');
     await page.locator('#signal-type .pill-all').click();
     await page.locator('#trace-count').fill('2');
     await page.locator('#rate').fill('0');
@@ -112,13 +113,12 @@ test.describe('Run list summary + detail Get-by-id', () => {
 
   test('list omits payloads; detail Get-by-id works; idle poll stops', async ({ page }) => {
     await page.goto('/');
+    await page.click('#open-generator-btn');
     await expect(page.locator('#run-btn')).toBeVisible();
 
     await page.evaluate(() => {
       const cb = document.querySelector('#signal-checkboxes input[value="traces"]');
       if (cb) cb.checked = true;
-      const area = document.getElementById('trace-config-area');
-      if (area) area.classList.remove('collapsed');
       const cnt = document.getElementById('trace-count');
       if (cnt) cnt.value = 1;
     });

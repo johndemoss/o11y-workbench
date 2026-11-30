@@ -54,8 +54,6 @@ async function prepareTraceRun(page) {
       c.checked = c.value === 'traces';
     });
     onSignalCheckboxChange('traces');
-    const area = document.getElementById('trace-config-area');
-    if (area) area.classList.remove('collapsed');
     const cnt = document.getElementById('trace-count');
     if (cnt) cnt.value = '1';
     updateInfiniteIndicator('trace-count');
@@ -67,6 +65,7 @@ test.describe('Dashboard HTML injection + CSP', () => {
   test.beforeEach(async ({ page }) => {
     await installCspViolationCollector(page);
     await page.goto('/');
+    await page.click('#open-generator-btn');
     await expect(page.locator('#run-btn')).toBeVisible();
   });
 
@@ -217,11 +216,11 @@ test.describe('Dashboard HTML injection + CSP', () => {
         c.checked = c.value === 'logs' || c.value === 'metrics';
       });
       onSignalCheckboxChange('logs');
-      const logArea = document.getElementById('log-config-area');
-      if (logArea) logArea.classList.remove('collapsed');
-      const metricArea = document.getElementById('metric-config-area');
-      if (metricArea) metricArea.classList.remove('collapsed');
     });
+
+    // The successful run closed the drawer; reopen it to edit attributes.
+    await page.click('#open-generator-btn');
+    await page.locator('.gen-advanced-summary').click();
 
     const attrNeedleKey = '"key<>';
     const attrNeedleVal = "'val&<>";
@@ -258,9 +257,15 @@ test.describe('Dashboard HTML injection + CSP', () => {
     await page.click('#run-btn');
     await expect(page.locator('.run-card.completed').first()).toBeVisible({ timeout: 30000 });
 
+    // Starting a job closes the drawer.
+    await expect(page.locator('#config-section')).not.toBeVisible();
+    await page.click('#open-generator-btn');
     await page.click('#open-scenario-modal-btn');
     await expect(page.locator('#scenario-modal-overlay')).toHaveClass(/open/);
     await page.locator('#scenario-modal-overlay .modal-close').click();
+    await expect(page.locator('#open-scenario-modal-btn')).toBeFocused();
+    await page.locator('#cancel-generator-btn').click();
+    await expect(page.locator('#config-section')).not.toBeVisible();
 
     const rtConnect = page.locator('#remotetap-connect-btn');
     await rtConnect.click();

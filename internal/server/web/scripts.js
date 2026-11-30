@@ -58,30 +58,29 @@ function openScenarioModal() {
   document.getElementById('scenario-file-input').value = '';
   document.getElementById('scenario-upload-status').textContent = '';
   openModal('scenario-modal-overlay');
+  document.getElementById('scenario-file-input').focus();
 }
 function closeScenarioModal(e) {
   if (e && e.target !== e.currentTarget) return;
   closeModal('scenario-modal-overlay');
+  const opener = document.getElementById('open-scenario-modal-btn');
+  if (opener && opener.getClientRects().length) opener.focus();
 }
+// The Scenario Upload overlay lives inside the generation dialog, which is modal:
+// its own cancel handler closes it first so one Escape closes one layer.
 document.addEventListener('keydown', function(e) {
-  if (e.key === 'Escape') {
-    closeModal('import-modal-overlay');
-    closeModal('scenario-modal-overlay');
-  }
+  if (e.key !== 'Escape') return;
+  const dialog = document.querySelector('dialog[open]');
+  ['import-modal-overlay', 'scenario-modal-overlay'].forEach((id) => {
+    const overlay = document.getElementById(id);
+    if (overlay && !(dialog && dialog.contains(overlay))) closeModal(id);
+  });
 });
 
 function handleScenarioChange(el) {
   const topo = document.getElementById('topology');
   const workload = el.value === 'workload';
-  if (el.value) {
-    topo.disabled = true;
-    topo.style.opacity = '0.5';
-    topo.style.cursor = 'not-allowed';
-  } else {
-    topo.disabled = false;
-    topo.style.opacity = '';
-    topo.style.cursor = '';
-  }
+  topo.disabled = !!el.value;
   // workload is flat evidence grammar — span tree knobs do not apply
   ['span-count', 'scenario-span-count', 'max-depth'].forEach((id) => {
     const field = document.getElementById(id);
@@ -136,18 +135,14 @@ function updateInfiniteIndicator(id) {
   if ('inactive' in input.dataset) {
     overlay.textContent = '\u2014';
     overlay.classList.add('visible');
-    input.style.color = '#64748b';
+    input.classList.add('is-unlimited');
     return;
   }
   const val = input.value.trim();
   const isInfinite = val === '' || val === '0' || val.startsWith('0');
   overlay.textContent = '\u221E';
   overlay.classList.toggle('visible', isInfinite);
-  if (isInfinite) {
-    input.style.color = '#64748b';
-  } else {
-    input.style.color = '';
-  }
+  input.classList.toggle('is-unlimited', isInfinite);
 }
 
 function focusInfiniteInput(id, activate) {
@@ -167,7 +162,7 @@ function hideInfiniteOverlay(id) {
   const overlay = document.getElementById(id + '-inf');
   if (overlay) overlay.classList.remove('visible');
   const input = document.getElementById(id);
-  if (input) input.style.color = '';
+  if (input) input.classList.remove('is-unlimited');
 }
 
 // --- Soft mutual exclusion: changedId wins ---
@@ -276,35 +271,19 @@ function onSignalCheckboxChange(changed) {
   const hasTraces = document.querySelector('#signal-type input[value="traces"]').checked;
   const hasLogs = document.querySelector('#signal-type input[value="logs"]').checked;
   const hasMetrics = document.querySelector('#signal-type input[value="metrics"]').checked;
-  // Show/hide trace config area — only auto-expand when this signal was just toggled on
-  var traceArea = document.getElementById('trace-config-area');
-  traceArea.style.display = hasTraces ? '' : 'none';
-  if (changed === 'traces' && hasTraces && traceArea.classList.contains('collapsed')) {
-    traceArea.classList.remove('collapsed');
-    try { localStorage.removeItem('o11y-workbench-config-trace-collapsed'); } catch(e) {}
-  }
-  // Show/hide trace-specific fields
-  document.getElementById('trace-fields-group').classList.toggle('hidden', !hasTraces);
-  // Show/hide log config area — only auto-expand when this signal was just toggled on
-  var logArea = document.getElementById('log-config-area');
-  logArea.style.display = hasLogs ? '' : 'none';
-  if (changed === 'logs' && hasLogs && logArea.classList.contains('collapsed')) {
-    logArea.classList.remove('collapsed');
-    try { localStorage.removeItem('o11y-workbench-config-log-collapsed'); } catch(e) {}
-  }
-  document.getElementById('log-per-span-field').style.display = (hasTraces && hasLogs) ? 'block' : 'none';
-  document.getElementById('log-count-field').style.display = hasLogs ? 'block' : 'none';
-  // Show/hide metric config area — only auto-expand when this signal was just toggled on
-  var metricArea = document.getElementById('metric-config-area');
-  metricArea.style.display = hasMetrics ? '' : 'none';
-  if (changed === 'metrics' && hasMetrics && metricArea.classList.contains('collapsed')) {
-    metricArea.classList.remove('collapsed');
-    try { localStorage.removeItem('o11y-workbench-config-metric-collapsed'); } catch(e) {}
-  }
+  // The dialog carries the selection; [data-signal] cells and the Advanced
+  // per-signal blocks follow it.
+  const dialog = document.getElementById('config-section');
+  dialog.classList.toggle('has-traces', hasTraces);
+  dialog.classList.toggle('has-logs', hasLogs);
+  dialog.classList.toggle('has-metrics', hasMetrics);
+  document.getElementById('trace-config-area').style.display = hasTraces ? '' : 'none';
+  document.getElementById('log-config-area').style.display = hasLogs ? '' : 'none';
+  document.getElementById('metric-config-area').style.display = hasMetrics ? '' : 'none';
   updateSeverityBars();
   updateMetricTypeBars();
-  updateToggleAllBtn();
   updateAllPillState('signal-type');
+  updateRunSummary();
 }
 
 function updateSeverityBars() {
@@ -419,7 +398,7 @@ function buildAttrRow(key, val) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'btn-danger';
-  btn.style.cssText = 'font-size:14px;padding:2px 6px';
+  btn.setAttribute('aria-label', 'Remove attribute');
   btn.textContent = '\u00D7';
   btn.addEventListener('click', () => tr.remove());
   tdBtn.appendChild(btn);
@@ -526,39 +505,6 @@ function updateChunkedBar(fillEl, value) {
   }
 }
 
-function toggleAllSignalConfigs() {
-  var areas = ['trace-config-area', 'log-config-area', 'metric-config-area'];
-  var visibleAreas = areas.map(function(id) { return document.getElementById(id); }).filter(function(el) { return el && el.style.display !== 'none'; });
-  var anyCollapsed = visibleAreas.some(function(el) { return el.classList.contains('collapsed'); });
-  visibleAreas.forEach(function(el) {
-    var signal = el.id.replace('-config-area', '');
-    if (anyCollapsed) {
-      el.classList.remove('collapsed');
-      try { localStorage.removeItem('o11y-workbench-config-' + signal + '-collapsed'); } catch(e) {}
-    } else {
-      el.classList.add('collapsed');
-      try { localStorage.setItem('o11y-workbench-config-' + signal + '-collapsed', '1'); } catch(e) {}
-    }
-  });
-  document.getElementById('toggle-all-btn').textContent = anyCollapsed ? 'Collapse All' : 'Expand All';
-}
-
-function toggleSignalConfig(signal) {
-  const area = document.getElementById(signal + '-config-area');
-  if (!area) return;
-  const isCollapsed = area.classList.toggle('collapsed');
-  const key = 'o11y-workbench-config-' + signal + '-collapsed';
-  try { localStorage.setItem(key, isCollapsed ? '1' : ''); } catch(e) {}
-  updateToggleAllBtn();
-}
-
-function updateToggleAllBtn() {
-  var areas = ['trace-config-area', 'log-config-area', 'metric-config-area'];
-  var visibleAreas = areas.map(function(id) { return document.getElementById(id); }).filter(function(el) { return el && el.style.display !== 'none'; });
-  var anyCollapsed = visibleAreas.some(function(el) { return el.classList.contains('collapsed'); });
-  document.getElementById('toggle-all-btn').textContent = anyCollapsed ? 'Expand All' : 'Collapse All';
-}
-
 function resetSignalFilter() {
   const checks = document.querySelectorAll('#run-filter-signals input[type="checkbox"]');
   const allChecked = Array.from(checks).every(c => c.checked);
@@ -646,17 +592,152 @@ function numericInput(id, fallback, parse = Number) {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+// --- Generation drawer ---
+
+function generatorDialog() {
+  return document.getElementById('config-section');
+}
+
+function readOutput() {
+  const checked = document.querySelector('#config-section input[name="output"]:checked');
+  return checked ? checked.value : 'file';
+}
+
+// Footer summary of the run about to start, derived from the form state.
+function updateRunSummary() {
+  const dialog = generatorDialog();
+  const hasTraces = dialog.classList.contains('has-traces');
+  const hasLogs = dialog.classList.contains('has-logs');
+  const hasMetrics = dialog.classList.contains('has-metrics');
+  const count = (id) => parseInt(document.getElementById(id).value, 10) || 0;
+
+  const parts = [];
+  if (hasTraces) {
+    const traceCount = document.getElementById('trace-count');
+    const duration = document.getElementById('duration');
+    const rate = count('rate');
+    let size = 'Unlimited traces';
+    if (!('inactive' in traceCount.dataset) && count('trace-count') > 0) size = count('trace-count') + ' traces';
+    else if (!('inactive' in duration.dataset) && count('duration') > 0) size = count('duration') + ' s of traces';
+    parts.push(size + (rate > 0 ? ' at ' + rate + '/sec' : ', no rate limit'));
+  }
+  if (hasLogs) parts.push(hasTraces ? count('logs-per-span') + ' logs per span' : count('log-count') + ' logs');
+  if (hasMetrics) parts.push(count('metric-count') + ' metrics');
+  document.getElementById('run-summary').textContent = parts.join(' \u00B7 ');
+
+  let detail;
+  if (readOutput() === 'otlp') {
+    const endpoints = document.getElementById('endpoints').value.split(',').map(s => s.trim()).filter(Boolean);
+    detail = 'Send to Collector \u00B7 ' + (endpoints.length ? endpoints.join(', ') : 'default endpoints') +
+      (document.getElementById('insecure').checked ? ' \u00B7 insecure gRPC' : ' \u00B7 TLS');
+  } else {
+    detail = 'Local capture \u00B7 no network destination';
+  }
+  document.getElementById('run-summary-detail').textContent = detail;
+
+  const hints = [];
+  if (hasTraces) hints.push('Span budget, topology, service name');
+  if (hasLogs) hints.push('Log severity, body, attributes');
+  if (hasMetrics) hints.push('Metric types, range, attributes');
+  document.getElementById('advanced-summary').textContent = hints.join(' \u00B7 ');
+
+  // The scenario is only sent with traces; the server rejects workload profiles that carry logs or metrics.
+  const workload = document.getElementById('scenario').value === 'workload';
+  document.getElementById('workload-note').hidden = !(workload && hasTraces && (hasLogs || hasMetrics));
+}
+
+function openGenerator() {
+  const dialog = generatorDialog();
+  if (!dialog || dialog.open) return;
+  const statusEl = document.getElementById('run-status');
+  statusEl.textContent = '';
+  statusEl.classList.remove('error');
+  document.getElementById('run-btn').disabled = false;
+  updateRunSummary();
+  dialog.showModal();
+  const firstChip = dialog.querySelector('#signal-type input[type="checkbox"]');
+  if (firstChip) firstChip.focus();
+}
+
+function closeGenerator() {
+  const dialog = generatorDialog();
+  if (dialog && dialog.open) dialog.close();
+}
+
+// Focusable controls in tab order, scoped to an open modal overlay when one is up.
+function drawerFocusables() {
+  const dialog = generatorDialog();
+  const openOverlay = dialog.querySelector('.modal-overlay.open');
+  const scope = openOverlay || dialog;
+  return Array.from(scope.querySelectorAll('button, input, select, textarea, summary, a[href], [tabindex]:not([tabindex="-1"])'))
+    .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length > 0 &&
+      !el.closest('details:not([open]) > :not(summary)') &&
+      !el.closest('.modal-overlay:not(.open)'));
+}
+
+// Keep Tab inside the modal dialog instead of letting focus leave for the browser UI.
+function trapDrawerTab(e) {
+  if (e.key !== 'Tab') return;
+  const dialog = generatorDialog();
+  const openOverlay = dialog.querySelector('.modal-overlay.open');
+  const focusables = drawerFocusables();
+  if (!focusables.length) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = document.activeElement;
+  // While an overlay is up, its controls are the only stops.
+  if (openOverlay && !openOverlay.contains(active)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  } else if (e.shiftKey && (active === first || active === dialog)) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && active === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
+function wireGeneratorDrawer() {
+  const dialog = generatorDialog();
+  const opener = document.getElementById('open-generator-btn');
+  if (!dialog || !opener) return;
+  opener.addEventListener('click', openGenerator);
+  document.getElementById('close-generator-btn').addEventListener('click', closeGenerator);
+  document.getElementById('cancel-generator-btn').addEventListener('click', closeGenerator);
+  // A click whose target is the dialog itself landed on ::backdrop (the shell
+  // covers every pixel inside), unless it was synthesised inside the box.
+  dialog.addEventListener('click', (e) => {
+    if (e.target !== dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    const inside = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+    if (!inside) closeGenerator();
+  });
+  // Escape closes the Scenario Upload overlay first; the next one closes the drawer.
+  dialog.addEventListener('cancel', (e) => {
+    if (document.getElementById('scenario-modal-overlay').classList.contains('open')) {
+      e.preventDefault();
+      closeScenarioModal();
+    }
+  });
+  dialog.addEventListener('close', () => opener.focus());
+  dialog.addEventListener('keydown', trapDrawerTab);
+  dialog.addEventListener('input', updateRunSummary);
+  dialog.addEventListener('change', updateRunSummary);
+}
+
 async function startRun() {
   const runBtn = document.getElementById('run-btn');
   runBtn.disabled = true;
   const statusEl = document.getElementById('run-status');
   statusEl.textContent = 'Starting...';
+  statusEl.classList.remove('error');
 
   const signals = getSignals();
 
   var body = {
     seed: numericInput('seed', 42, Number),
-    output: document.getElementById('output').value,
+    output: readOutput(),
     format: document.getElementById('format').value,
     insecure: document.getElementById('insecure').checked,
     endpoints: document.getElementById('endpoints').value.split(',').map(s => s.trim()).filter(s => s),
@@ -710,10 +791,14 @@ async function startRun() {
       body: JSON.stringify(body)
     });
     runs[run.id] = run;
+    renderRunList();
     if (!pollTimer) startPolling();
     statusEl.textContent = 'Starting... (ID: ' + run.id + ')';
+    closeGenerator();
   } catch(e) {
+    // Rejected input stays in the drawer for correction.
     statusEl.textContent = 'Error: ' + e.message;
+    statusEl.classList.add('error');
   }
   runBtn.disabled = false;
 }
@@ -1647,14 +1732,7 @@ function wireStaticDashboardUI() {
   document.querySelectorAll('#signal-type input[type="checkbox"]').forEach((cb) => {
     cb.addEventListener('click', (e) => onSignalPillClick(e, cb.value));
   });
-  const toggleAllBtn = document.getElementById('toggle-all-btn');
-  if (toggleAllBtn) toggleAllBtn.addEventListener('click', toggleAllSignalConfigs);
-
-  ['trace', 'log', 'metric'].forEach((signal) => {
-    const area = document.getElementById(signal + '-config-area');
-    const header = area && area.querySelector('.signal-config-header');
-    if (header) header.addEventListener('click', () => toggleSignalConfig(signal));
-  });
+  wireGeneratorDrawer();
 
   wireInfiniteField('trace-count', 'trace-count-inf', 1);
   wireInfiniteField('rate', 'rate-inf');
@@ -1708,10 +1786,10 @@ function wireStaticDashboardUI() {
   const scenarioOverlay = document.getElementById('scenario-modal-overlay');
   if (scenarioOverlay) {
     scenarioOverlay.addEventListener('click', (e) => {
-      if (e.target === scenarioOverlay) closeModal('scenario-modal-overlay');
+      if (e.target === scenarioOverlay) closeScenarioModal();
     });
     scenarioOverlay.querySelectorAll('.modal-close, .scenario-modal-cancel').forEach((btn) => {
-      btn.addEventListener('click', () => closeModal('scenario-modal-overlay'));
+      btn.addEventListener('click', () => closeScenarioModal());
     });
   }
   const scenarioUploadBtn = document.getElementById('scenario-upload-btn');
@@ -1934,15 +2012,6 @@ function showRemotetapDisconnected() {
 
 wireStaticDashboardUI();
 loadScenarios();
-// Restore per-signal collapse states
-['trace', 'log', 'metric'].forEach(function(signal) {
-  try {
-    if (localStorage.getItem('o11y-workbench-config-' + signal + '-collapsed') === '1') {
-      var el = document.getElementById(signal + '-config-area');
-      if (el) el.classList.add('collapsed');
-    }
-  } catch(e) {}
-});
 initChunkedBars();
 document.addEventListener('mousemove', updateBarDrag);
 document.addEventListener('mouseup', stopBarDrag);
@@ -1951,7 +2020,6 @@ document.addEventListener('touchend', stopBarDrag);
 onSignalCheckboxChange();
 updateSeverityBars();
 updateMetricTypeBars();
-updateToggleAllBtn();
 
 
 
@@ -1969,3 +2037,4 @@ updateAllPillState('run-filter-signals');
 // Initialize infinite indicators on page load
 ['trace-count', 'rate', 'duration'].forEach(updateInfiniteIndicator);
 syncTraceCountDuration();
+updateRunSummary();
