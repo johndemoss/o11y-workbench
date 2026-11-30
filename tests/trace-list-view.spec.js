@@ -381,8 +381,8 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
         log_config: { enabled: true, logs_per_span: 2, log_count: 5, severity_dist: { info: 60, warn: 25, error: 12, fatal: 3 }, body_template: '', attributes: [] }
       }
     });
-    const { id } = await started.json();
     expect(started.ok()).toBeTruthy();
+    const { id } = await started.json();
     await expect.poll(async () => (await (await page.request.get(`/api/runs/${id}`)).json()).status, { timeout: 20000 }).toBe('completed');
     await page.reload();
     const { card, detail } = await openTracesTab(page, id);
