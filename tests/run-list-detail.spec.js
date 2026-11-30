@@ -58,7 +58,10 @@ test.describe('Run list summary + detail Get-by-id', () => {
     for (const colorScheme of ['dark', 'light']) {
       await page.getByRole('combobox', { name: 'Theme', exact: true }).selectOption(colorScheme);
       await detail.locator('.detail-tab[data-tab="traces"]').click();
-      await expect(detail.locator('pre')).toContainText('resourceSpans');
+      const raw = detail.locator('details.trace-raw');
+      await expect(raw).not.toHaveAttribute('open');
+      await raw.locator('summary').click();
+      await expect(raw.locator('pre')).toContainText('resourceSpans');
 
       const logs = detail.locator('.detail-tab[data-tab="logs"]');
       await logs.press('Enter');
