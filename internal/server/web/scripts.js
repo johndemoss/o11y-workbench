@@ -1526,9 +1526,10 @@ function renderTraceList(r, traces, view) {
   const spanTotal = shown.reduce((sum, t) => sum + t.spans.length, 0);
   const errored = shown.filter(t => t.errorCount > 0).length;
   // Lead with the outcome; the count sits in the same pill the trace view uses.
+  const count = (n, noun) => n + ' ' + noun + (n === 1 ? '' : 's');
   const summary = errored
-    ? (view.errorsOnly ? 'Showing ' : '') + '<span class="severity-tag error">' + errored + ' of ' + all.length + '</span> traces with errors \u00B7 ' + spanTotal + ' spans'
-    : all.length + ' traces \u00B7 ' + spanTotal + ' spans \u00B7 no errors';
+    ? (view.errorsOnly ? 'Showing ' : '') + '<span class="severity-tag error">' + errored + ' of ' + all.length + '</span> traces with errors \u00B7 ' + count(spanTotal, 'span')
+    : count(all.length, 'trace') + ' \u00B7 ' + count(spanTotal, 'span') + ' \u00B7 no errors';
   let html = '<div class="trace-toolbar"><p class="capture-context">' + summary + '</p>' +
     '<label class="trace-filter"><input type="checkbox" data-trace-action="errors-only" data-focus-key="errors-only"' + (view.errorsOnly ? ' checked' : '') + '> Errors only</label></div>';
   if (r.capture_truncated) {
@@ -1614,7 +1615,7 @@ function renderTraceView(trace, view) {
     '<h3 class="trace-title">' + escapeHtml(trace.root.span.name || '(unnamed span)') + '</h3>' +
     '<p class="capture-context">Trace <span class="measurement">' + escapeHtml(trace.id) + '</span> \u00B7 ' +
     (trace.services.length > 1 ? escapeHtml(trace.services.join(', ')) + ' (' + trace.services.length + ' services)' : serviceLabel(trace.services)) +
-    ' \u00B7 ' + trace.spans.length + ' spans' + (trace.roots.length > 1 ? ' \u00B7 ' + trace.roots.length + ' root spans' : '') +
+    ' \u00B7 ' + trace.spans.length + (trace.spans.length === 1 ? ' span' : ' spans') + (trace.roots.length > 1 ? ' \u00B7 ' + trace.roots.length + ' root spans' : '') +
     ' \u00B7 ' + (trace.errorCount ? '<span class="severity-tag error">' + trace.errorCount + ' error' + (trace.errorCount === 1 ? '' : 's') + '</span>' : 'no errors') +
     ' \u00B7 <span class="measurement">' + formatNano(trace.duration) + '</span></p></div>';
   if (rows.length < trace.spans.length) {
