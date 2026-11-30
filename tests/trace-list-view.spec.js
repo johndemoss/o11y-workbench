@@ -167,11 +167,11 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
     await expect(spanRow(detail, 'charge').locator('.span-bar')).toHaveAttribute('style', /left:20\.00%;width:0\.00%/);
     expect(await spanRow(detail, 'charge').locator('.span-bar').evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(2);
     await expect(detail.locator('.span-tick').last()).toHaveText('100.0ms');
-    // Errors are marked by text and pattern, not color alone; services show on each span.
+    // Errors are marked by text and a solid red bar, not color alone; services show on each span.
     const errorRows = detail.locator('tr.span-row:has(.severity-tag.error)');
     await expect(errorRows).toHaveCount(2);
     await expect(errorRows.locator('.severity-tag.error')).toHaveText(['Error', 'Error']);
-    expect(await errorRows.first().locator('.span-bar').evaluate(el => getComputedStyle(el).backgroundImage)).toContain('repeating-linear-gradient');
+    expect(await errorRows.first().locator('.span-bar').evaluate(el => getComputedStyle(el).backgroundImage)).toBe('none');
     await expect(spanRow(detail, 'db.query').locator('.span-service')).toHaveText('payments');
     await expect(spanRow(detail, 'POST /checkout').locator('.span-service')).toHaveText('checkout');
     await expect(spanRow(detail, 'auth.verify').locator('td').nth(1)).toHaveText('0');
@@ -219,15 +219,20 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
     // Collapse: the root's two children disappear behind its toggle, then return.
     const toggle = spanRow(detail, 'POST /checkout').locator('.span-toggle');
     await expect(toggle).toHaveAttribute('aria-label', 'Collapse 2 children of POST /checkout');
+    // The indicator is a minus when open and a plus when closed, never an arrow.
+    await expect(toggle).toHaveText('\u2212');
     await toggle.click();
     await expect(spanRows).toHaveCount(2);
     await expect(spanRow(detail, 'orphan.worker')).toBeVisible();
     await expect(spanRow(detail, 'auth.verify')).toHaveCount(0);
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toHaveText('+');
+    await expect(toggle).toHaveAttribute('aria-label', 'Expand 2 children of POST /checkout');
     await expect(toggle).toBeFocused();
     await toggle.press('Enter');
     await expect(spanRows).toHaveCount(6);
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(toggle).toHaveText('\u2212');
 
     // Escape steps back to the list and focuses the row; the next Escape closes the pane.
     await page.keyboard.press('Escape');
@@ -261,6 +266,100 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test('colors bars by nesting depth with a legend, and error bars red with their tag', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    await page.goto('/');
+    const id = await importOtlp(page, ODD_OTLP);
+    const { detail } = await openTracesTab(page, id);
+    await detail.locator('tr.trace-row').first().locator('.trace-open').click();
+    const waterfall = detail.getByRole('region', { name: 'Spans in trace' });
+    await expect(waterfall).toBeVisible();
+    const barColor = locator => locator.evaluate(el => getComputedStyle(el).backgroundColor);
+    const theme = page.getByRole('combobox', { name: 'Theme', exact: true });
+
+    for (const colorScheme of ['light', 'dark']) {
+      await theme.selectOption(colorScheme);
+      await expect(page.locator('html')).toHaveAttribute('data-wb-theme', colorScheme);
+      // One palette entry per depth: the classes cycle by depth and the colors differ.
+      const bars = waterfall.locator('tr.span-row:not(:has(.severity-tag.error)) .span-bar');
+      expect(await bars.evaluateAll(els => els.map(el => el.className))).toEqual(['span-bar depth-0', 'span-bar depth-1', 'span-bar depth-2', 'span-bar depth-0']);
+      const depthColors = [await barColor(spanRow(detail, 'orphan.worker').locator('.span-bar')), await barColor(spanRow(detail, 'auth.verify').locator('.span-bar')), await barColor(spanRow(detail, 'db.query').locator('.span-bar'))];
+      expect(new Set(depthColors).size).toBe(3);
+      // Error bars are solid red, all the same, and unlike every depth color; the tag stays.
+      const errorBars = waterfall.locator('tr.span-row:has(.severity-tag.error) .span-bar');
+      expect(await errorBars.evaluateAll(els => els.every(el => el.classList.contains('error')))).toBe(true);
+      const errorColors = await errorBars.evaluateAll(els => els.map(el => getComputedStyle(el).backgroundColor));
+      expect(new Set(errorColors).size).toBe(1);
+      expect(depthColors).not.toContain(errorColors[0]);
+      expect(await errorBars.first().evaluate(el => getComputedStyle(el).backgroundImage)).toBe('none');
+      await expect(waterfall.locator('tr.span-row:has(.severity-tag.error) .severity-tag.error')).toHaveText(['Error', 'Error']);
+      // The legend names each depth with its swatch and the error color with its word.
+      const legend = detail.locator('.trace-legend');
+      await expect(legend).toHaveAttribute('aria-label', 'Bar colors');
+      await expect(legend.locator('.trace-legend-item')).toHaveText(['0', '1', '2', 'Error']);
+      const swatches = legend.locator('.span-swatch');
+      expect(await swatches.evaluateAll(els => els.map(el => getComputedStyle(el).backgroundColor))).toEqual([...depthColors, errorColors[0]]);
+      // Service stays text beside the name.
+      await expect(spanRow(detail, 'db.query').locator('.span-service')).toHaveText('payments');
+    }
+    // A trace with one level and no errors has nothing to tell apart, so no legend; its controls remain.
+    await detail.getByRole('button', { name: /All traces/ }).click();
+    await detail.locator('tr.trace-row').nth(1).locator('.trace-open').click();
+    await expect(detail.locator('.trace-legend')).toHaveCount(0);
+    await expect(detail.getByRole('button', { name: 'Expand all' })).toBeVisible();
+    await expect(detail.locator('.span-subtree')).toHaveCount(0);
+    await expect(detail.locator('button.span-toggle')).toHaveCount(0);    expect(pageErrors).toEqual([]);
+  });
+
+  test('gives every parent a plus or minus, and a branch deeper than one level a whole-subtree control', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    await page.goto('/');
+    const id = await importOtlp(page, ODD_OTLP);
+    const { detail } = await openTracesTab(page, id);
+    await detail.locator('tr.trace-row').first().locator('.trace-open').click();
+    const spanRows = detail.locator('tr.span-row');
+    await expect(spanRows).toHaveCount(6);
+    // Only the root has grandchildren; charge's children are leaves, so it has the toggle alone.
+    const subtree = detail.locator('.span-subtree');
+    await expect(subtree).toHaveCount(1);
+    await expect(spanRow(detail, 'POST /checkout').locator('.span-subtree')).toHaveCount(1);
+    await expect(spanRow(detail, 'charge').locator('.span-toggle')).toHaveText('\u2212');
+    await expect(spanRow(detail, 'charge').locator('.span-subtree')).toHaveCount(0);
+    await expect(spanRow(detail, 'auth.verify').locator('button.span-toggle')).toHaveCount(0);
+    const root = spanRow(detail, 'POST /checkout').locator('.span-subtree');
+    await expect(root).toHaveText('\u2212 subtree');
+    await expect(root).toHaveAttribute('aria-expanded', 'true');
+    await expect(root).toHaveAttribute('aria-label', 'Collapse subtree of POST /checkout (4 spans)');
+
+    // Keyboard only: Enter on the control closes the whole branch, keeps focus and shows it.
+    await root.focus();
+    await page.keyboard.press('Enter');
+    await expect(spanRows).toHaveCount(2);
+    await expect(spanRow(detail, 'charge')).toHaveCount(0);
+    await expect(root).toBeFocused();
+    await expect(root).toHaveText('+ subtree');
+    await expect(root).toHaveAttribute('aria-expanded', 'false');
+    await expect(root).toHaveAttribute('aria-label', 'Expand subtree of POST /checkout (4 spans)');
+    expect(await root.evaluate(el => getComputedStyle(el).outlineStyle)).toBe('solid');
+    // Selecting a span by clicking its row does not fire the controls beside the name.
+    await expect(spanRow(detail, 'POST /checkout')).not.toHaveClass(/selected/);
+    await page.keyboard.press('Space');
+    await expect(spanRows).toHaveCount(6);
+    await expect(root).toHaveText('\u2212 subtree');
+    await expect(root).toBeFocused();
+    // After the root's own toggle closes it, both controls read as expandable and the subtree control opens all.
+    const toggle = spanRow(detail, 'POST /checkout').locator('.span-toggle');
+    await toggle.click();
+    await expect(spanRows).toHaveCount(2);
+    await expect(root).toHaveText('+ subtree');
+    await root.click();
+    await expect(spanRows).toHaveCount(6);
+    await expect(root).toBeFocused();
+    expect(pageErrors).toEqual([]);
+  });
+
   test('keeps the list and the waterfall readable in both themes on a phone', async ({ page }) => {
     const pageErrors = [];
     page.on('pageerror', error => pageErrors.push(error.message));
@@ -286,6 +385,11 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
       await detail.locator('tr.trace-row').first().locator('.trace-open').click();
       await expect(waterfall).toBeVisible();
       await expect(waterfall.getByRole('columnheader', { name: 'Duration' })).toBeHidden();
+      // The legend and the whole-trace controls wrap above the bars without widening them.
+      await expect(detail.locator('.trace-legend')).toBeVisible();
+      await expect(detail.getByRole('button', { name: 'Expand all' })).toBeVisible();
+      await expect(detail.getByRole('button', { name: 'Collapse all' })).toBeVisible();
+      await expect(spanRow(detail, 'POST /checkout').locator('.span-subtree')).toBeVisible();
       await expect(waterfall.locator('.span-service').first()).toBeHidden();
       await expect(spanRow(detail, 'POST /checkout').locator('.span-open')).toBeVisible();
       await expect(spanRow(detail, 'stripe.charge').locator('.severity-tag.error')).toBeVisible();
@@ -310,14 +414,15 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test('opens a large trace with deeper levels collapsed and renders it quickly', async ({ page }) => {
+  test('opens a large trace with deeper levels collapsed and expands it all quickly', async ({ page }) => {
     const pageErrors = [];
     page.on('pageerror', error => pageErrors.push(error.message));
     await page.goto('/');
+    // One trace of about 2800 spans, nine levels deep, like the retained large fixture.
     const started = await page.request.post('/api/runs', {
       data: {
         seed: 5, trace_count: 1, rate: 0, duration: 0, topology: 'branching', scenario: '',
-        scenario_span_count: 0, span_count: 600, max_depth: 12, service_name: 'mock-service',
+        scenario_span_count: 0, span_count: 2800, max_depth: 12, service_name: 'mock-service',
         output: 'file', format: 'json', insecure: true, endpoints: [], signals: { traces: true, logs: false, metrics: false }
       }
     });
@@ -346,13 +451,62 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
     const spanRows = detail.locator('tr.span-row');
     expect(await spanRows.count()).toBeLessThan(total);
     await expect(spanRows.first()).toHaveAttribute('data-depth', '0');
-    await expect(detail.locator('.trace-note')).toHaveText(`${total - await spanRows.count()} spans are collapsed under deeper levels; expand a span to see its children.`);
+    await expect(detail.locator('.trace-note')).toHaveText(`${total - await spanRows.count()} of ${total} spans are collapsed. Expand a span to see its children, or use Expand all.`);
     await expect(detail.locator('.span-toggle[aria-expanded="false"]').first()).toBeVisible();
-    // Deeper levels stay collapsed until asked for.
+    // Deeper levels stay collapsed until asked for; the legend covers the whole palette and says it cycles.
     expect(await spanRows.evaluateAll(els => els.every(el => Number(el.dataset.depth) <= 2))).toBe(true);
+    await expect(detail.locator('.trace-legend-item')).toHaveText(['0', '1', '2', '3', '4', '5']);
+    await expect(detail.locator('.trace-legend-note')).toHaveText('colors repeat for deeper levels');
     const before = await spanRows.count();
     await detail.locator('.span-toggle[aria-expanded="false"]').first().click();
     expect(await spanRows.count()).toBeGreaterThan(before);
+
+    // Collapse all leaves the root alone; Expand all shows every span, with no hidden limit, in well under a second.
+    const expandAll = detail.getByRole('button', { name: 'Expand all' });
+    const collapseAll = detail.getByRole('button', { name: 'Collapse all' });
+    await collapseAll.click();
+    await expect(spanRows).toHaveCount(1);
+    await expect(collapseAll).toBeFocused();
+    await expect(spanRows.first().locator('.span-toggle')).toHaveText('+');
+    await expect(spanRows.first().locator('.span-toggle')).toHaveAttribute('aria-label', /^Expand \d+ children of /);
+    await expect(spanRows.first().locator('.span-subtree')).toHaveText('+ subtree');
+    await expect(spanRows.first().locator('.span-subtree')).toHaveAttribute('aria-label', `Expand subtree of ${await spanRows.first().locator('.span-open').textContent()} (${total - 1} spans)`);
+    await expect(detail.locator('.trace-note')).toHaveText(`${total - 1} of ${total} spans are collapsed. Expand a span to see its children, or use Expand all.`);
+    // Keyboard only, with the time measured around the control's own click handler in the page.
+    await expandAll.focus();
+    const expandMs = await page.evaluate(() => {
+      const content = document.getElementById('detail-content');
+      const button = document.activeElement;
+      const started = performance.now();
+      button.click();
+      void content.offsetHeight;
+      return performance.now() - started;
+    });
+    expect(expandMs).toBeLessThan(1000);
+    await expect(spanRows).toHaveCount(total);
+    await expect(expandAll).toBeFocused();
+    await expect(detail.locator('.trace-note')).toHaveCount(0);
+    // Past the palette the colors cycle: depth 6 shares depth 0's class.
+    await expect(detail.locator('tr.span-row[data-depth="6"] .span-bar').first()).toHaveClass(/depth-0/);
+    await expect(detail.locator('tr.span-row[data-depth="7"] .span-bar').first()).toHaveClass(/depth-1/);
+    // A whole branch closes from its own control and reopens.
+    const branch = detail.locator('tr.span-row[data-depth="3"] .span-subtree').first();
+    const branchLabel = await branch.getAttribute('aria-label');
+    const hidden = Number(branchLabel.match(/\((\d+) spans?\)/)[1]);
+    await branch.press('Enter');
+    await expect(spanRows).toHaveCount(total - hidden);
+    await expect(branch).toBeFocused();
+    await expect(branch).toHaveText('+ subtree');
+    await page.keyboard.press('Enter');
+    await expect(spanRows).toHaveCount(total);
+    await collapseAll.click();
+    await expect(spanRows).toHaveCount(1);
+    // The root's own toggle opens one level; its subtree control then opens the rest.
+    await spanRows.first().locator('.span-toggle').press('Enter');
+    expect(await spanRows.count()).toBeGreaterThan(1);
+    expect(await spanRows.count()).toBeLessThan(total);
+    await spanRows.first().locator('.span-subtree').press('Enter');
+    await expect(spanRows).toHaveCount(total);
     // A small trace is fully expanded by default.
     const smallId = await importOtlp(page, ODD_OTLP);
     const { detail: smallDetail } = await openTracesTab(page, smallId);

@@ -1559,25 +1559,52 @@ function renderTraceList(r, traces, view) {
   return html;
 }
 
+// Bars take the color of their nesting depth from a short palette that cycles, so
+// a parent never shares its children's color. The stylesheet defines one
+// --wb-depth-N token per entry.
+const DEPTH_COLORS = 6;
+
 // Nested waterfall: spans under their parents in time order, bars scaled from
 // the trace start. A large trace opens with deeper levels collapsed so thousands
-// of spans are never rendered blindly; each span with children has a toggle.
+// of spans are never rendered blindly; each span with children has a toggle, and
+// one whose subtree is deeper than one level also gets a control for the whole
+// subtree.
 function renderTraceView(trace, view) {
   const large = trace.spans.length > 200;
   const isOpen = node => {
     const toggled = view.toggled.get(node.span.spanId);
     return toggled === undefined ? !large || node.depth < 2 : toggled;
   };
+  // One walk over every span, open or not: the visible rows in order (a span
+  // shows when every ancestor is open), how many spans sit under each node, and
+  // whether each subtree is open all the way down.
   const rows = [];
-  const stack = trace.roots.slice().reverse();
+  const order = [];
   const visited = new Set();
+  const stack = trace.roots.slice().reverse().map(node => [node, true]);
   while (stack.length) {
-    const node = stack.pop();
+    const [node, shown] = stack.pop();
     if (visited.has(node)) continue;
     visited.add(node);
-    rows.push(node);
-    if (isOpen(node)) for (let i = node.children.length - 1; i >= 0; i--) stack.push(node.children[i]);
+    order.push(node);
+    if (shown) rows.push(node);
+    const childrenShown = shown && isOpen(node);
+    for (let i = node.children.length - 1; i >= 0; i--) stack.push([node.children[i], childrenShown]);
   }
+  const under = new Map();
+  const wholeOpen = new Map();
+  for (let i = order.length - 1; i >= 0; i--) {
+    const node = order[i];
+    let count = 0;
+    let open = isOpen(node);
+    node.children.forEach(child => {
+      count += 1 + under.get(child);
+      open = open && wholeOpen.get(child);
+    });
+    under.set(node, count);
+    wholeOpen.set(node, node.children.length ? open : true);
+  }
+  const maxDepth = trace.spans.reduce((max, n) => (n.depth > max ? n.depth : max), 0);
   const scale = trace.duration > 0n ? trace.duration : 1n;
   const pct = x => (Number((x > 0n ? x : 0n) * 10000n / scale) / 100).toFixed(2);
   const multiService = trace.services.length > 1;
@@ -1597,15 +1624,25 @@ function renderTraceView(trace, view) {
     html += '<td class="span-label"><div class="span-label-inner" style="--depth:' + node.depth + '">';
     html += node.children.length
       ? '<button type="button" class="span-toggle" data-trace-action="toggle" data-focus-key="span:' + escapeAttr(id) + ':toggle" aria-expanded="' + open + '" aria-label="' +
-        escapeAttr((open ? 'Collapse ' : 'Expand ') + node.children.length + ' children of ' + name) + '">\u25BE</button>'
+        escapeAttr((open ? 'Collapse ' : 'Expand ') + node.children.length + (node.children.length === 1 ? ' child of ' : ' children of ') + name) + '">' + (open ? '\u2212' : '+') + '</button>'
       : '<span class="span-toggle" aria-hidden="true"></span>';
     html += '<button type="button" class="span-open" data-trace-action="select" data-focus-key="span:' + escapeAttr(id) + ':open"' +
       (error ? ' aria-label="' + escapeAttr(name + ' (error)') + '"' : '') + (selected ? ' aria-expanded="true" aria-controls="span-detail"' : '') + '>' + escapeHtml(name) + '</button>';
     if (error) html += '<span class="severity-tag error">Error</span>';
+    // Where children have children of their own, closing them one by one is slow;
+    // a second control opens or closes the whole subtree. Elsewhere it would
+    // only repeat the toggle beside it.
+    if (node.children.some(child => child.children.length)) {
+      const whole = wholeOpen.get(node);
+      const count = under.get(node);
+      const label = (whole ? 'Collapse' : 'Expand') + ' subtree of ' + name + ' (' + count + (count === 1 ? ' span)' : ' spans)');
+      html += '<button type="button" class="span-subtree" data-trace-action="subtree" data-focus-key="span:' + escapeAttr(id) + ':subtree" aria-expanded="' + whole +
+        '" aria-label="' + escapeAttr(label) + '" title="' + escapeAttr(label) + '">' + (whole ? '\u2212' : '+') + ' subtree</button>';
+    }
     if (multiService) html += '<span class="span-service">' + escapeHtml(node.service || '\u2014') + '</span>';
     html += '</div></td>';
     html += '<td class="measurement">' + formatNano(duration) + '</td>';
-    html += '<td class="span-track-cell"><div class="span-track"><span class="span-bar' + (error ? ' error' : '') + '" style="left:' + pct(offset) + '%;width:' + pct(duration) +
+    html += '<td class="span-track-cell"><div class="span-track"><span class="span-bar depth-' + (node.depth % DEPTH_COLORS) + (error ? ' error' : '') + '" style="left:' + pct(offset) + '%;width:' + pct(duration) +
       '%" title="' + escapeAttr('+' + formatNano(offset) + ' \u00B7 ' + formatNano(duration)) + '"></span></div></td></tr>';
     if (selected) html += renderSpanDetail(trace, node, multiService);
     return html;
@@ -1618,8 +1655,22 @@ function renderTraceView(trace, view) {
     ' \u00B7 ' + trace.spans.length + (trace.spans.length === 1 ? ' span' : ' spans') + (trace.roots.length > 1 ? ' \u00B7 ' + trace.roots.length + ' root spans' : '') +
     ' \u00B7 ' + (trace.errorCount ? '<span class="severity-tag error">' + trace.errorCount + ' error' + (trace.errorCount === 1 ? '' : 's') + '</span>' : 'no errors') +
     ' \u00B7 <span class="measurement">' + formatNano(trace.duration) + '</span></p></div>';
+  // The legend names the depths in this trace; past the palette the colors cycle.
+  let legend = '';
+  if (maxDepth > 0 || trace.errorCount) {
+    legend = '<div class="trace-legend" role="group" aria-label="Bar colors"><span>Depth</span>';
+    for (let depth = 0; depth <= Math.min(maxDepth, DEPTH_COLORS - 1); depth++) {
+      legend += '<span class="trace-legend-item"><span class="span-swatch depth-' + depth + '" aria-hidden="true"></span>' + depth + '</span>';
+    }
+    if (maxDepth >= DEPTH_COLORS) legend += '<span class="trace-legend-note">colors repeat for deeper levels</span>';
+    if (trace.errorCount) legend += '<span class="trace-legend-item"><span class="span-swatch error" aria-hidden="true"></span>Error</span>';
+    legend += '</div>';
+  }
+  html += '<div class="trace-toolbar">' + legend + '<div class="trace-actions">' +
+    '<button type="button" class="btn btn-secondary" data-trace-action="expand-all" data-focus-key="expand-all">Expand all</button>' +
+    '<button type="button" class="btn btn-secondary" data-trace-action="collapse-all" data-focus-key="collapse-all">Collapse all</button></div></div>';
   if (rows.length < trace.spans.length) {
-    html += '<p class="capture-context trace-note">' + (trace.spans.length - rows.length) + ' spans are collapsed under deeper levels; expand a span to see its children.</p>';
+    html += '<p class="capture-context trace-note">' + (trace.spans.length - rows.length) + ' of ' + trace.spans.length + ' spans are collapsed. Expand a span to see its children, or use Expand all.</p>';
   }
   html += buildTable('Spans in trace', [{ label: 'Span' }, { label: 'Duration', width: '6rem' }, { label: 'Timeline' }], body, 'trace-waterfall');
   return html;
@@ -1675,6 +1726,21 @@ function handleTraceAction(action, el) {
   else if (action === 'back') backToTraceList();
   else if (action === 'toggle') {
     view.toggled.set(spanId.dataset.spanId, el.getAttribute('aria-expanded') !== 'true');
+    renderDetail(runs[selectedRunID]);
+  } else if (action === 'subtree' || action === 'expand-all' || action === 'collapse-all') {
+    // Collapsed spans are not in the document, so the tree is regrouped from
+    // the capture to reach every span a whole-subtree action covers.
+    const data = otlpData(runs[selectedRunID].trace_data);
+    const trace = data && groupTraces(data).find(t => t.id === view.openTraceId);
+    if (!trace) return;
+    const open = action === 'expand-all' ? true : action === 'collapse-all' ? false : el.getAttribute('aria-expanded') !== 'true';
+    const from = action === 'subtree' ? trace.bySpanId.get(spanId.dataset.spanId) : null;
+    const walk = node => {
+      if (!node || !node.children.length) return;
+      view.toggled.set(node.span.spanId, open);
+      node.children.forEach(walk);
+    };
+    if (from) walk(from); else trace.roots.forEach(walk);
     renderDetail(runs[selectedRunID]);
   } else if (action === 'select') {
     const id = spanId.dataset.spanId;
