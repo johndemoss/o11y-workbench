@@ -1,12 +1,31 @@
 const { test, expect } = require('@playwright/test');
 
-// Two traces: 0b… spans two services and has two roots (orphan.worker's parent is
-// not in the capture), a negative duration, zero durations, events and every
-// attribute type, and two error spans; 0c… is a single zero-duration span.
+// Two traces, the healthy one first in the payload so the list order proves
+// failed-first rather than payload or start-time order: 0b… spans two services and
+// has two roots (orphan.worker's parent is not in the capture), a negative duration,
+// zero durations, events and every attribute type, and two error spans; 0c… is a
+// single zero-duration span that starts later.
 const TRACE_A = '0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b';
 const TRACE_B = '0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c';
 const ODD_OTLP = {
   resourceSpans: [
+    {
+      resource: { attributes: [{ key: 'service.name', value: { stringValue: 'payments' } }] },
+      scopeSpans: [{
+        scope: { name: 'odd-shapes' },
+        spans: [
+          {
+            traceId: TRACE_B, spanId: 'bb00000000000001', name: 'GET /health', kind: 'SPAN_KIND_SERVER',
+            startTimeUnixNano: '1710000000200000000', endTimeUnixNano: '1710000000200000000'
+          },
+          {
+            traceId: TRACE_A, spanId: 'aa00000000000006', parentSpanId: 'aa00000000000003', name: 'db.query', kind: 'SPAN_KIND_CLIENT',
+            startTimeUnixNano: '1710000000025000000', endTimeUnixNano: '1710000000080000000', status: { code: 'STATUS_CODE_OK' },
+            attributes: [{ key: 'db.system', value: { stringValue: 'postgresql' } }]
+          }
+        ]
+      }]
+    },
     {
       resource: { attributes: [{ key: 'service.name', value: { stringValue: 'checkout' } }] },
       scopeSpans: [{
@@ -45,23 +64,6 @@ const ODD_OTLP = {
           }
         ]
       }]
-    },
-    {
-      resource: { attributes: [{ key: 'service.name', value: { stringValue: 'payments' } }] },
-      scopeSpans: [{
-        scope: { name: 'odd-shapes' },
-        spans: [
-          {
-            traceId: TRACE_A, spanId: 'aa00000000000006', parentSpanId: 'aa00000000000003', name: 'db.query', kind: 'SPAN_KIND_CLIENT',
-            startTimeUnixNano: '1710000000025000000', endTimeUnixNano: '1710000000080000000', status: { code: 'STATUS_CODE_OK' },
-            attributes: [{ key: 'db.system', value: { stringValue: 'postgresql' } }]
-          },
-          {
-            traceId: TRACE_B, spanId: 'bb00000000000001', name: 'GET /health', kind: 'SPAN_KIND_SERVER',
-            startTimeUnixNano: '1710000000200000000', endTimeUnixNano: '1710000000200000000'
-          }
-        ]
-      }]
     }
   ]
 };
@@ -94,7 +96,8 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
     const id = await importOtlp(page, ODD_OTLP);
     const { card, detail } = await openTracesTab(page, id);
 
-    // List: one row per trace, failed first, counts and services, a plain summary.
+    // List: one row per trace, failed first. 0b… fails but is older and comes
+    // second in the payload, so only failed-first puts it above 0c….
     const table = detail.getByRole('region', { name: 'Traces' });
     for (const name of ['Trace', 'Service', 'Spans', 'Errors', 'Duration', 'Started']) {
       await expect(table.getByRole('columnheader', { name })).toBeVisible();
@@ -111,8 +114,9 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
     await expect(rows.nth(1).locator('.trace-name')).toHaveText('GET /health');
     await expect(rows.nth(1).locator('.severity-tag')).toHaveCount(0);
     await expect(rows.nth(1).locator('td').nth(3)).toHaveText('0');
-    await expect(rows.nth(1).locator('td').nth(4)).toHaveText('0ns');
-    await expect(detail.locator('.trace-toolbar p')).toHaveText('2 traces · 7 spans · 1 with errors');
+    await expect(rows.nth(1).locator('td').nth(4)).toHaveText('0');
+    await expect(detail.locator('.trace-toolbar p')).toHaveText('1 of 2 traces with errors · 7 spans');
+    await expect(detail.locator('.trace-toolbar .severity-tag.error')).toHaveText('1 of 2');
     await expect(detail.locator('.trace-note')).toHaveCount(0);
 
     // Errors only: by pointer, then by keyboard with focus kept on the checkbox.
@@ -120,7 +124,7 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
     await filter.check();
     await expect(rows).toHaveCount(1);
     await expect(rows.nth(0)).toHaveAttribute('data-trace-id', TRACE_A);
-    await expect(detail.locator('.trace-toolbar p')).toHaveText('1 traces with errors (of 2) · 6 spans');
+    await expect(detail.locator('.trace-toolbar p')).toHaveText('Showing 1 of 2 traces with errors · 6 spans');
     await filter.focus();
     await page.keyboard.press('Space');
     await expect(filter).toBeFocused();
@@ -170,7 +174,7 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
     expect(await errorRows.first().locator('.span-bar').evaluate(el => getComputedStyle(el).backgroundImage)).toContain('repeating-linear-gradient');
     await expect(spanRow(detail, 'db.query').locator('.span-service')).toHaveText('payments');
     await expect(spanRow(detail, 'POST /checkout').locator('.span-service')).toHaveText('checkout');
-    await expect(spanRow(detail, 'auth.verify').locator('td').nth(1)).toHaveText('0ns');
+    await expect(spanRow(detail, 'auth.verify').locator('td').nth(1)).toHaveText('0');
     await expect(spanRow(detail, 'charge').locator('td').nth(1)).toHaveText('\u22125.0ms');
 
     // Selecting a bar shows kind, status, attributes, events and the span JSON.
@@ -184,7 +188,9 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
     await expect(spanRow(detail, 'POST /checkout').locator('.span-open')).toHaveAttribute('aria-expanded', 'true');
     await expect(spanDetail.locator('.span-facts')).toContainText('Kind SERVER');
     await expect(spanDetail.locator('.span-facts')).toContainText('Status OK');
-    await expect(spanDetail.locator('.span-facts')).toContainText('Started +0ns');
+    await expect(spanDetail.locator('.span-facts')).toContainText('Started +0');
+    await expect(spanDetail.locator('.span-fact').first()).toHaveText('Kind SERVER');
+    await expect(spanDetail.locator('.span-fact').last()).toHaveText('Service checkout');
     await expect(spanDetail.locator('.span-facts')).toContainText('Duration 100.0ms');
     await expect(spanDetail.locator('.span-facts')).toContainText('Service checkout');
     await expect(spanAttributes).toContainText('retry.count: 0');
@@ -344,6 +350,9 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
     await smallDetail.locator('tr.trace-row').first().locator('.trace-open').click();
     await expect(smallDetail.locator('tr.span-row')).toHaveCount(6);
     await expect(smallDetail.locator('.trace-note')).toHaveCount(0);
+    // Numeric columns size to their content; the Trace column gets the room.
+    const widths = await smallDetail.locator('.trace-list th').evaluateAll(els => els.slice(2).map(el => Math.round(el.getBoundingClientRect().width)));
+    for (const width of widths) expect(width).toBeLessThan(100);
     expect(pageErrors).toEqual([]);
   });
 

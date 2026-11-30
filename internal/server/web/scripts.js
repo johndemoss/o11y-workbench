@@ -1378,7 +1378,7 @@ function toNano(value) {
 }
 
 function formatNano(ns) {
-  if (ns === 0n) return '0ns';
+  if (ns === 0n) return '0';
   const sign = ns < 0n ? '\u2212' : '';
   const abs = ns < 0n ? -ns : ns;
   if (abs < 1000n) return sign + abs.toString() + 'ns';
@@ -1444,12 +1444,15 @@ function groupTraces(traceData) {
       if (!seen.has(node)) { node.depth = 0; node.parentMissing = true; trace.roots.push(node); }
     });
     trace.roots.sort(byStart);
+    trace.root = trace.roots[0];
+    // Services read root first, then by how many spans they own.
+    const owned = new Map();
+    trace.spans.forEach(n => { if (n.service) owned.set(n.service, (owned.get(n.service) || 0) + 1); });
+    trace.services = Array.from(owned.keys()).sort((a, b) => ((b === trace.root.service) - (a === trace.root.service)) || (owned.get(b) - owned.get(a)));
     trace.start = trace.spans.reduce((min, n) => (n.start < min ? n.start : min), trace.spans[0].start);
     trace.end = trace.spans.reduce((max, n) => (n.end > max ? n.end : max), trace.spans[0].end);
     trace.duration = trace.end > trace.start ? trace.end - trace.start : 0n;
     trace.errorCount = trace.spans.filter(n => isSpanError(n.span)).length;
-    trace.services = Array.from(new Set(trace.spans.map(n => n.service).filter(Boolean)));
-    trace.root = trace.roots[0];
   });
   return Array.from(traces.values());
 }
@@ -1498,9 +1501,10 @@ function renderTraceList(r, traces, view) {
   const shown = view.errorsOnly ? all.filter(t => t.errorCount > 0) : all;
   const spanTotal = shown.reduce((sum, t) => sum + t.spans.length, 0);
   const errored = shown.filter(t => t.errorCount > 0).length;
-  const summary = view.errorsOnly
-    ? shown.length + ' traces with errors (of ' + all.length + ') \u00B7 ' + spanTotal + ' spans'
-    : all.length + ' traces \u00B7 ' + spanTotal + ' spans \u00B7 ' + errored + ' with errors';
+  // Lead with the outcome; the count sits in the same pill the trace view uses.
+  const summary = errored
+    ? (view.errorsOnly ? 'Showing ' : '') + '<span class="severity-tag error">' + errored + ' of ' + all.length + '</span> traces with errors \u00B7 ' + spanTotal + ' spans'
+    : all.length + ' traces \u00B7 ' + spanTotal + ' spans \u00B7 no errors';
   let html = '<div class="trace-toolbar"><p class="capture-context">' + summary + '</p>' +
     '<label class="trace-filter"><input type="checkbox" data-trace-action="errors-only" data-focus-key="errors-only"' + (view.errorsOnly ? ' checked' : '') + '> Errors only</label></div>';
   if (r.capture_truncated) {
@@ -1513,7 +1517,7 @@ function renderTraceList(r, traces, view) {
     const errors = t.errorCount ? '<span class="severity-tag error">' + t.errorCount + '</span>' : '<span class="detail-muted">0</span>';
     return '<tr class="trace-row" data-trace-id="' + escapeAttr(t.id) + '">' +
       '<td class="trace-label"><button type="button" class="trace-open" data-trace-action="open" data-focus-key="trace:' + escapeAttr(t.id) + '">' +
-        '<span class="trace-name">' + escapeHtml(t.root.span.name || '(unnamed span)') + '</span><span class="trace-id" title="' + escapeAttr(t.id) + '">' + escapeHtml(t.id.slice(0, 12)) + '\u2026</span></button></td>' +
+        '<span class="trace-name">' + escapeHtml(t.root.span.name || '(unnamed span)') + '</span><span class="trace-id" title="' + escapeAttr(t.id) + '"><span class="trace-id-long">' + escapeHtml(t.id.slice(0, 16)) + '\u2026</span><span class="trace-id-short">' + escapeHtml(t.id.slice(0, 12)) + '\u2026</span></span></button></td>' +
       '<td class="trace-service">' + serviceLabel(t.services) + '</td>' +
       '<td class="measurement">' + t.spans.length + '</td>' +
       '<td class="measurement">' + errors + '</td>' +
@@ -1568,7 +1572,7 @@ function renderTraceView(trace, view) {
     html += '<td class="span-label"><div class="span-label-inner" style="--depth:' + node.depth + '">';
     html += node.children.length
       ? '<button type="button" class="span-toggle" data-trace-action="toggle" data-focus-key="span:' + escapeAttr(id) + ':toggle" aria-expanded="' + open + '" aria-label="' +
-        escapeAttr((open ? 'Collapse ' : 'Expand ') + node.children.length + ' children of ' + name) + '">' + (open ? '\u25BE' : '\u25B8') + '</button>'
+        escapeAttr((open ? 'Collapse ' : 'Expand ') + node.children.length + ' children of ' + name) + '">\u25BE</button>'
       : '<span class="span-toggle" aria-hidden="true"></span>';
     html += '<button type="button" class="span-open" data-trace-action="select" data-focus-key="span:' + escapeAttr(id) + ':open"' +
       (selected ? ' aria-expanded="true" aria-controls="span-detail"' : '') + '>' + escapeHtml(name) + '</button>';
@@ -1610,7 +1614,7 @@ function renderSpanDetail(trace, node, multiService) {
   if (multiService) facts.push('Service <span class="measurement">' + escapeHtml(node.service || '\u2014') + '</span>');
   const events = (span.events || []).map(ev => '<li><span class="measurement">+' + formatNano(toNano(ev.timeUnixNano) - trace.start) + '</span> ' +
     escapeHtml(ev.name || '(unnamed event)') + ((ev.attributes && ev.attributes.length) ? attrListHtml(ev.attributes) : '') + '</li>').join('');
-  return '<tr class="span-detail" id="span-detail"><td colspan="3"><p class="span-facts">' + facts.join('<span aria-hidden="true"> \u00B7 </span>') + '</p>' +
+  return '<tr class="span-detail" id="span-detail"><td colspan="3"><p class="span-facts">' + facts.map(fact => '<span class="span-fact">' + fact + '</span>').join('') + '</p>' +
     '<p class="capture-context">Span <span class="measurement">' + escapeHtml(span.spanId) + '</span>' +
     (span.parentSpanId ? ' \u00B7 parent <span class="measurement">' + escapeHtml(span.parentSpanId) + '</span>' +
       (node.parentMissing ? ' <span class="detail-muted">(not in this capture)</span>' : '') : '') + '</p>' +
@@ -1778,7 +1782,7 @@ function renderDetail(r) {
   if (metricSeries || signals.metrics) retained.push(count(metricSeries, 'metric series', 'metric series'));
   let summaryHtml = '<h3 class="capture-outcome' + (stopped ? ' stopped' : '') + '">' + (stopped ? 'Stopped' : 'Completed') + '</h3>' +
     '<p class="capture-retained">Retained ' + retained.join(' · ') + '</p>' +
-    '<p class="capture-context">' + source + ' · Duration ' + formatDuration(r.duration_ns) + ' · Seed ' + (isImported ? '—' : (r.config?.seed ?? '—')) + '</p>';
+    '<p class="capture-context">' + source + (r.duration_ns ? ' · Duration ' + formatDuration(r.duration_ns) : '') + ' · Seed ' + (isImported ? '—' : (r.config?.seed ?? '—')) + '</p>';
   const stats = r.generator_stats;
   if (stats) {
     summaryHtml += '<p class="capture-context">Acknowledged: ' + (stats.acked_requests ?? 0) + '/' + (stats.attempted_requests ?? 0) + ' requests · ' +
