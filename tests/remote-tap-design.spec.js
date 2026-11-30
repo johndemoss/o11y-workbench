@@ -143,7 +143,14 @@ test.describe('Remote TAP on the design system', () => {
   });
 
   test('connecting names the run the capture streams into', async ({ page }) => {
-    await routeRemotetap(page, { ...LIVE, connected: false, run_id: '' });
+    // The Collector is down until Connect; from then on the status poll agrees with it.
+    let live = false;
+    await page.route('**/api/remotetap/status', route => route.fulfill({ json: live ? LIVE : { ...LIVE, connected: false, run_id: '' } }));
+    await page.route('**/api/remotetap/connect', route => {
+      live = true;
+      route.fulfill({ json: { run_id: LIVE.run_id } });
+    });
+    await page.route('**/api/remotetap/usage/**', route => route.fulfill({ json: USAGE }));
     await page.goto('/');
     const hint = page.locator('#remotetap-hint');
     await expect(page.locator('#remotetap-status')).toHaveClass('status-disconnected');
@@ -154,5 +161,10 @@ test.describe('Remote TAP on the design system', () => {
     await expect(hint).toContainText('run-7');
     await expect(page.locator('#remotetap-status')).toHaveClass('status-connected');
     await expect(page.locator('#remotetap-disconnect-btn')).toBeVisible();
+    // Two status polls after Connect: a poll that disagreed would have cleared the hint by the second.
+    await page.waitForResponse('**/api/remotetap/status', { timeout: 6000 });
+    await page.waitForResponse('**/api/remotetap/status', { timeout: 6000 });
+    await expect(page.locator('#remotetap-status')).toHaveClass('status-connected');
+    await expect(hint).toBeVisible();
   });
 });
