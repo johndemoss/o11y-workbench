@@ -618,7 +618,7 @@ function updateRunSummary() {
     const rate = count('rate');
     let size = 'Unlimited traces';
     if (!('inactive' in traceCount.dataset) && count('trace-count') > 0) size = count('trace-count') + ' traces';
-    else if (!('inactive' in duration.dataset) && count('duration') > 0) size = count('duration') + ' s of traces';
+    else if (!('inactive' in duration.dataset) && count('duration') > 0) size = count('duration') + 's of traces';
     parts.push(size + (rate > 0 ? ' at ' + rate + '/sec' : ', no rate limit'));
   }
   if (hasLogs) parts.push(hasTraces ? count('logs-per-span') + ' logs per span' : count('log-count') + ' logs');
@@ -658,6 +658,9 @@ function openGenerator() {
   const firstChip = dialog.querySelector('#signal-type input[type="checkbox"]');
   if (firstChip) firstChip.focus();
 }
+
+// A started job takes focus once the drawer closes; dismissing returns it to the opener.
+let generatorFocusAfterClose = null;
 
 function closeGenerator() {
   const dialog = generatorDialog();
@@ -720,7 +723,10 @@ function wireGeneratorDrawer() {
       closeScenarioModal();
     }
   });
-  dialog.addEventListener('close', () => opener.focus());
+  dialog.addEventListener('close', () => {
+    (generatorFocusAfterClose || opener).focus();
+    generatorFocusAfterClose = null;
+  });
   dialog.addEventListener('keydown', trapDrawerTab);
   dialog.addEventListener('input', updateRunSummary);
   dialog.addEventListener('change', updateRunSummary);
@@ -794,6 +800,7 @@ async function startRun() {
     renderRunList();
     if (!pollTimer) startPolling();
     statusEl.textContent = 'Starting... (ID: ' + run.id + ')';
+    generatorFocusAfterClose = document.querySelector('.run-card[data-run-id="' + CSS.escape(run.id) + '"]');
     closeGenerator();
   } catch(e) {
     // Rejected input stays in the drawer for correction.

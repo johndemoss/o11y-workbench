@@ -240,7 +240,9 @@ test.describe('Generation drawer', () => {
     const response = await created;
     expect(response.ok()).toBeTruthy();
     const { id } = await response.json();
-    await expectDrawerClosed(page);
+    await expect(page.locator(DIALOG)).not.toBeVisible();
+    // The new job takes focus so keyboard and screen-reader users land on it.
+    await expect(page.locator(`.run-card[data-run-id="${id}"]`)).toBeFocused();
     await expect(page.locator(`.run-card[data-run-id="${id}"]`)).toBeVisible();
     const run = await (await page.request.get(`/api/runs/${id}`)).json();
     expect(run.output).toBe('file');
@@ -252,7 +254,7 @@ test.describe('Generation drawer', () => {
   test('the footer summarises the run and warns when a workload profile is selected with logs or metrics', async ({ page }) => {
     await page.goto('/');
     await openDrawer(page);
-    await expect(page.locator('#run-summary')).toHaveText('10 s of traces at 1/sec');
+    await expect(page.locator('#run-summary')).toHaveText('10s of traces at 1/sec');
     await page.locator('#duration').fill('0');
     await expect(page.locator('#run-summary')).toHaveText('Unlimited traces at 1/sec');
     await page.locator('#rate').fill('0');
