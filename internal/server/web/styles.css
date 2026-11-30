@@ -18,8 +18,8 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
 .btn-primary:disabled { background: var(--wb-action-fill); opacity: 0.6; cursor: not-allowed; }
 .btn-secondary { background: var(--wb-surface); color: var(--wb-text); box-shadow: inset 0 0 0 1px var(--wb-control-border); }
 .btn-secondary:hover { background: var(--wb-panel); }
-.btn-danger { background: var(--wb-error-text); color: var(--wb-surface); padding: 4px 10px; font-size: 12px; border: none; border-radius: 4px; font-weight: 500; cursor: pointer; transition: background 0.15s; flex-shrink: 0; }
-.btn-danger:hover { background: var(--wb-error-bar); }
+.btn-danger { background: var(--wb-error-bar); color: var(--wb-surface); padding: 4px 10px; font-size: 12px; border: none; border-radius: 4px; font-weight: 500; cursor: pointer; transition: background 0.15s; flex-shrink: 0; }
+.btn-danger:hover { background: var(--wb-error-text); }
 .btn-pause { background: var(--wb-panel); color: var(--wb-text); box-shadow: inset 0 0 0 1px var(--wb-control-border); padding: 4px 10px; font-size: 12px; border: none; border-radius: 4px; font-weight: 500; cursor: pointer; transition: background 0.15s; flex-shrink: 0; }
 .btn-pause:hover { background: var(--wb-divider); }
 .run-list { display: flex; flex-direction: column; gap: 8px; }
@@ -74,7 +74,7 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
   --wb-depth-1: light-dark(#b45309, #ff9e64);
   --wb-depth-2: light-dark(#0a8c7e, #36b585);
   --wb-depth-3: light-dark(#15803d, #9ece6a);
-  --wb-depth-4: light-dark(#8f7a14, #f3f312);
+  --wb-depth-4: light-dark(#8f7a14, #c09a1a);
   --wb-depth-5: light-dark(#a21caf, #f0a6ff);
   --wb-error-bar: light-dark(#c62828, #ff7a90);
   --wb-font-ui: system-ui, sans-serif;
