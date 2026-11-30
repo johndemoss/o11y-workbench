@@ -45,4 +45,6 @@ The Dashboard's Jobs list uses the design system's chips, cards and controls in 
 | Generation drawer | Uses the design system |
 | Jobs | Uses the design system |
 | Remote TAP | Uses the design system |
-| Pipeline Graph, Pipeline Results, Pipeline Quick and Builder | Not yet adapted |
+| Pipeline Graph | Not yet adapted |
+| Pipeline Results | Not yet adapted |
+| Pipeline Quick and Builder | Not yet adapted |
