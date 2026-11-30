@@ -204,6 +204,72 @@ test.describe('Jobs list on the design system', () => {
     }
   });
 
+  test('the filter chips, search, job controls and bulk buttons work from the keyboard', async ({ page, request }) => {
+    const jobs = await seedJobs(request);
+    const status = async id => (await (await request.get(`/api/runs/${id}`)).json()).status;
+    try {
+      await page.goto('/');
+      const running = page.locator(`.run-card[data-run-id="${jobs.running}"]`);
+      await expect(running).toBeVisible();
+
+      // A chip is a label around a hidden checkbox: Tab reaches it with a ring, and Space keeps
+      // only that signal, so the traces-only jobs leave the list.
+      const logs = page.locator('#run-filter-signals input[value="logs"]');
+      await page.locator('#run-filter-signals .pill-all').focus();
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      await expect(logs).toBeFocused();
+      expect(await page.locator('#run-filter-signals label:has(input[value="logs"])').evaluate(el => getComputedStyle(el).outlineStyle)).toBe('solid');
+      await page.keyboard.press('Space');
+      await expect(logs).toBeChecked();
+      await expect(page.locator('#run-filter-signals input[value="traces"]')).not.toBeChecked();
+      await expect(page.locator(`.run-card[data-run-id="${jobs.paused}"]`)).toHaveCount(0);
+      await expect(running).toBeVisible();
+
+      // All brings every signal back; from there Tab reaches the search, which narrows by typed text.
+      const all = page.locator('#run-filter-signals .pill-all');
+      await all.focus();
+      await page.keyboard.press('Space');
+      await expect(page.locator(`.run-card[data-run-id="${jobs.paused}"]`)).toBeVisible();
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      const search = page.locator('#filter-search');
+      await expect(search).toBeFocused();
+      await page.keyboard.type(jobs.running);
+      await expect(page.locator('.run-card')).toHaveCount(1);
+
+      // Tab reaches the job's card, then its Pause; Enter pauses it and focus stays on its card.
+      await page.keyboard.press('Tab');
+      await expect(running).toBeFocused();
+      await page.keyboard.press('Tab');
+      const pause = running.getByRole('button', { name: 'Pause', exact: true });
+      await expect(pause).toBeFocused();
+      expect(await pause.evaluate(el => getComputedStyle(el).outlineStyle)).toBe('solid');
+      await page.keyboard.press('Enter');
+      await expect.poll(() => status(jobs.running), { timeout: 10000 }).toBe('paused');
+      await expect(running).toBeFocused();
+      await page.keyboard.press('Tab');
+      const resume = running.getByRole('button', { name: 'Resume', exact: true });
+      await expect(resume).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect.poll(() => status(jobs.running), { timeout: 10000 }).toBe('running');
+
+      // Pause all sits two Tabs after Generate telemetry and pauses every running job.
+      const pauseAll = page.locator('#pause-all-btn');
+      await expect(pauseAll).toBeVisible({ timeout: 10000 });
+      await page.locator('#open-generator-btn').focus();
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      await expect(pauseAll).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect.poll(() => status(jobs.running), { timeout: 10000 }).toBe('paused');
+    } finally {
+      await stopJobs(request, [jobs.running, jobs.paused]);
+    }
+  });
+
   test('signal chips are named labels and a streaming job has a state dot', async ({ page }) => {
     expect(await page.evaluate(() => getSignalBadge({ traces: true, metrics: true })))
       .toBe('<span class="signal-badge traces">Traces</span><span class="signal-badge metrics">Metrics</span>');
