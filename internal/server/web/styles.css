@@ -182,7 +182,7 @@ section h2 { font-size: 16px; font-weight: 600; color: #f1f5f9; margin-bottom: 1
   .span-label-inner .severity-tag, .span-service { flex: none; }
   .span-service { font-size: 0.75rem; color: var(--wb-muted); }
   .span-row:is(:hover, :focus-within, .selected) :is(.measurement, .span-service) { color: var(--wb-selection-text); }
-  .trace-row:is(:hover, :focus-within) .measurement { color: var(--wb-selection-text); }
+  .trace-row:is(:hover, :focus-within) :is(.measurement, .trace-id, .detail-muted) { color: var(--wb-selection-text); }
   .span-track-cell { padding-top: 0.375rem; padding-bottom: 0.375rem; vertical-align: middle; }
   .span-track { position: relative; height: 1.5rem; background-image: linear-gradient(to right, var(--wb-divider) 1px, transparent 1px); background-size: 25% 100%; }
   .span-track.axis { height: 1.25rem; background: none; }

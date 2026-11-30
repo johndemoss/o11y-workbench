@@ -1404,9 +1404,15 @@ function otlpData(data) {
 }
 
 function isSpanError(span) {
-  const code = span && span.status && span.status.code;
-  // protojson writes the enum name; other encoders may write its number.
-  return code === 'STATUS_CODE_ERROR' || code === 2;
+  return spanStatusName(span && span.status) === 'Error';
+}
+
+// protojson writes the enum name; other encoders may write its number.
+function spanStatusName(status) {
+  const code = (status && status.code) || 0;
+  if (code === 'STATUS_CODE_ERROR' || code === 2) return 'Error';
+  if (code === 'STATUS_CODE_OK' || code === 1) return 'OK';
+  return 'Unset';
 }
 
 // The parent id of a root span is empty, or all zeros from some encoders.
@@ -1621,10 +1627,10 @@ function renderTraceView(trace, view) {
 function renderSpanDetail(trace, node, multiService) {
   const span = node.span;
   const status = span.status || {};
-  const statusName = status.code === 'STATUS_CODE_ERROR' ? 'Error' : status.code === 'STATUS_CODE_OK' ? 'OK' : 'Unset';
+  const statusName = spanStatusName(status);
   const facts = [
     'Kind <span class="measurement">' + escapeHtml((span.kind || '').replace('SPAN_KIND_', '') || '\u2014') + '</span>',
-    'Status ' + (status.code === 'STATUS_CODE_ERROR' ? '<span class="severity-tag error">Error</span>' : '<span class="measurement">' + statusName + '</span>') +
+    'Status ' + (statusName === 'Error' ? '<span class="severity-tag error">Error</span>' : '<span class="measurement">' + statusName + '</span>') +
       (status.message ? ' <span class="measurement">' + escapeHtml(status.message) + '</span>' : ''),
     'Started <span class="measurement">+' + formatNano(node.start - trace.start) + '</span>',
     'Duration <span class="measurement">' + formatNano(node.end - node.start) + '</span>'

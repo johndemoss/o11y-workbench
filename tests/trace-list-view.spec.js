@@ -369,6 +369,10 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
     const pageErrors = [];
     page.on('pageerror', error => pageErrors.push(error.message));
     await page.goto('/');
+    const desktop = page.viewportSize();
+    // Status codes arrive as enum names; other encoders' numbers are understood too.
+    expect(await page.evaluate(() => [spanStatusName({ code: 2 }), spanStatusName({ code: 'STATUS_CODE_OK' }), spanStatusName({ code: 0 }), spanStatusName(undefined), isSpanError({ status: { code: '2' } })]))
+      .toEqual(['Error', 'OK', 'Unset', 'Unset', false]);
     const started = await page.request.post('/api/runs', {
       data: {
         seed: 11, trace_count: 40, rate: 0, duration: 0, topology: 'flat', scenario: 'microservice',
@@ -378,6 +382,7 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
       }
     });
     const { id } = await started.json();
+    expect(started.ok()).toBeTruthy();
     await expect.poll(async () => (await (await page.request.get(`/api/runs/${id}`)).json()).status, { timeout: 20000 }).toBe('completed');
     await page.reload();
     const { card, detail } = await openTracesTab(page, id);
@@ -400,11 +405,13 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
     await expect(row.locator('.trace-open')).toBeFocused();
     expect(await inView(row)).toBe(true);
 
-    // In-place re-renders keep the scroll position (toggling a span does not jump).
+    // In-place re-renders keep focus on the control that caused them.
     await row.locator('.trace-open').click();
     const before = await detail.locator('tr.span-row').count();
-    await detail.locator('tr.span-row[data-depth="0"] .span-toggle').first().click();
+    const toggle = detail.locator('tr.span-row[data-depth="0"] .span-toggle').first();
+    await toggle.click();
     expect(await detail.locator('tr.span-row').count()).toBeLessThan(before);
+    await expect(toggle).toBeFocused();
 
     // Crossing the phone breakpoint on the Logs tab keeps its expanded record and focus.
     await back.click();
@@ -414,7 +421,9 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
     await firstLog.click();
     await expect(detail.locator('#log-detail-0')).toHaveClass(/open/);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.setViewportSize(page.viewportSize().width === 390 ? { width: 1280, height: 720 } : page.viewportSize());
+    await expect.poll(() => page.evaluate(() => matchMedia('(max-width: 42rem)').matches)).toBe(true);
+    await page.setViewportSize(desktop);
+    await expect.poll(() => page.evaluate(() => matchMedia('(max-width: 42rem)').matches)).toBe(false);
     await expect(detail.locator('#log-detail-0')).toHaveClass(/open/);
     await expect(firstLog).toBeFocused();
 
