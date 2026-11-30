@@ -140,8 +140,10 @@ test.describe('Dashboard colours share the drawer tokens', () => {
       for (const selector of ['#open-import-modal-btn']) {
         expect(await style(page.locator(selector), props), selector).toEqual({ backgroundColor: drawerSecondary.backgroundColor, color: drawerSecondary.color });
       }
-      // Remote TAP and the Import modal keep their unfilled padding, so their ring is painted instead of a border.
-      for (const selector of ['#remotetap-disconnect-btn', '#import-modal-overlay .import-modal-cancel']) {
+      // Remote TAP's Disconnect has a real border like the drawer's Cancel.
+      expect(await style(page.locator('#remotetap-disconnect-btn'), [...props, 'borderTopColor']), '#remotetap-disconnect-btn').toEqual(drawerSecondary);
+      // The Import modal keeps its unfilled padding, so its ring is painted instead of a border.
+      for (const selector of ['#import-modal-overlay .import-modal-cancel']) {
         const s = await style(page.locator(selector), [...props, 'boxShadow']);
         expect(s, selector).toMatchObject({ backgroundColor: drawerSecondary.backgroundColor, color: drawerSecondary.color });
         expect(s.boxShadow, selector).toBe(`${drawerSecondary.borderTopColor} 0px 0px 0px 1px inset`);

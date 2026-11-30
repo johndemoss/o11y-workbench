@@ -8,7 +8,6 @@ header .logo-img { height: 32px; width: auto; }
 header p { color: var(--wb-muted); font-size: 14px; margin-top: 4px; }
 section { background: var(--wb-surface); border: 1px solid var(--wb-divider); border-radius: var(--wb-radius-panel); padding: clamp(1rem, 3vw, 1.5rem); margin-bottom: 24px; }
 section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bottom: 16px; }
-.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
 .field label { display: block; font-size: 12px; font-weight: 500; color: var(--wb-muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
 .field input, .field select { width: 100%; padding: 8px 12px; background: var(--wb-surface); border: 1px solid var(--wb-control-border); border-radius: 6px; color: var(--wb-text); font-size: 14px; font-family: "SF Mono", "Fira Code", monospace; }
 .form-actions { display: flex; gap: 12px; align-items: center; margin-top: 20px; }
@@ -88,8 +87,8 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
 }
 
 /* === SHARED CONTROLS ===
-   The Generation drawer's chip and field rules sit at the top level so the Jobs list can use the
-   same controls; the rules match on either side of the drawer. */
+   The Generation drawer, the Jobs list and Remote TAP use one chip, field, disclosure and inset
+   panel. The rules sit at the top level so the same control matches on either side of the drawer. */
 
 /* Signal and output chips reuse the hidden-input pill technique; the Jobs filter shares the drawer's. */
 .signal-pills,
@@ -165,9 +164,9 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
   color: var(--wb-selection-text);
 }
 
-/* Fields: the drawer and the Jobs search share one label and input box. */
-#config-section .field { min-width: 0; }
-#config-section .field label {
+/* Fields: the drawer, Remote TAP and the Jobs search share one label and input box. */
+:is(#config-section, #remotetap-section) .field { min-width: 0; }
+:is(#config-section, #remotetap-section) .field label {
   display: block;
   margin-bottom: 0.25rem;
   font-size: var(--wb-type-label);
@@ -176,7 +175,7 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
   text-transform: none;
   letter-spacing: 0;
 }
-#config-section .field :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+:is(#config-section, #remotetap-section) .field :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
 #config-section .attr-table input,
 #filter-search {
   width: 100%;
@@ -190,18 +189,69 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
   font-variant-numeric: tabular-nums;
   transition: border-color 0.15s;
 }
-#config-section .field :is(input, select, textarea):focus,
+:is(#config-section, #remotetap-section) .field :is(input, select, textarea):focus,
 #config-section .attr-table input:focus,
 #filter-search:focus {
   border-color: var(--wb-focus);
   box-shadow: none;
 }
-#config-section .field textarea {
+:is(#config-section, #remotetap-section) .field textarea {
   min-height: 0;
   font-size: var(--wb-type-label);
   resize: vertical;
 }
 
+/* The disclosure (Advanced settings in the drawer, Filters in Remote TAP) and the inset panel
+   (the drawer's signal groups, Remote TAP's usage) are shared by the two panels. */
+:is(#config-section, #remotetap-section) {
+  .gen-advanced {
+    margin: 0.75rem 0 1rem;
+    border: 1px solid var(--wb-divider);
+    border-radius: var(--wb-radius-control);
+    background: var(--wb-panel);
+  }
+  .gen-advanced > summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: var(--wb-target-min);
+    padding: 0.5rem 1rem;
+    color: var(--wb-text);
+    cursor: pointer;
+    list-style: none;
+  }
+  .gen-advanced > summary::-webkit-details-marker { display: none; }
+  .gen-chevron {
+    flex: none;
+    color: var(--wb-muted);
+    transform: rotate(-90deg);
+    transition: transform 0.2s;
+  }
+  .gen-advanced[open] .gen-chevron { transform: none; }
+  .gen-advanced[open] .gen-advanced-hint { display: none; }
+  .gen-advanced-title {
+    font-size: var(--wb-type-label);
+    font-weight: 700;
+  }
+  .gen-advanced-hint {
+    margin-left: auto;
+    font-size: 0.75rem;
+    color: var(--wb-muted);
+    text-align: right;
+  }
+  .gen-advanced-body {
+    padding: 0 1rem 0.25rem;
+    border-top: 1px solid var(--wb-divider);
+    border-radius: 0 0 var(--wb-radius-control) var(--wb-radius-control);
+    background: var(--wb-surface);
+  }
+  .gen-group {
+    padding: 0.75rem 1rem 1rem;
+    background: var(--wb-panel);
+    border: 1px solid var(--wb-divider);
+    border-radius: var(--wb-radius-control);
+  }
+}
 
 #detail-section {
   font-size: 0.9375rem;
@@ -384,10 +434,11 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
   gap: 0.5rem;
 }
 
-/* Action buttons for the heading, the drawer and the Jobs list follow the design-system tokens. */
+/* Action buttons for the heading, the drawer, the Jobs list and Remote TAP follow the design-system tokens. */
 .captures-heading .btn,
 #config-section .btn,
-#runs-section .btn {
+#runs-section .btn,
+#remotetap-section .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -401,18 +452,21 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
   transition: background 0.15s, border-color 0.15s;
 }
 .captures-heading .btn-primary,
-#config-section .btn-primary {
+#config-section .btn-primary,
+#remotetap-section .btn-primary {
   background: var(--wb-action-fill);
   border: 1px solid var(--wb-action-fill);
   color: var(--wb-action-text);
 }
 .captures-heading .btn-primary:hover,
-#config-section .btn-primary:hover {
+#config-section .btn-primary:hover,
+#remotetap-section .btn-primary:hover {
   background: var(--wb-action-hover);
   border-color: var(--wb-action-hover);
 }
 .captures-heading .btn-primary:disabled,
-#config-section .btn-primary:disabled {
+#config-section .btn-primary:disabled,
+#remotetap-section .btn-primary:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -420,7 +474,8 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
 .captures-heading .btn-secondary,
 #config-section .btn-secondary,
 #detail-section .btn-secondary,
-#runs-section .btn-secondary {
+#runs-section .btn-secondary,
+#remotetap-section .btn-secondary {
   background: var(--wb-surface);
   border: 1px solid var(--wb-control-border);
   color: var(--wb-text);
@@ -428,7 +483,8 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
 }
 .captures-heading .btn-secondary:hover,
 #config-section .btn-secondary:hover,
-#runs-section .btn-secondary:hover {
+#runs-section .btn-secondary:hover,
+#remotetap-section .btn-secondary:hover {
   background: var(--wb-panel);
 }
 
@@ -803,12 +859,6 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
     gap: 0.75rem;
     margin-top: 0.75rem;
   }
-  .gen-group {
-    padding: 0.75rem 1rem 1rem;
-    background: var(--wb-panel);
-    border: 1px solid var(--wb-divider);
-    border-radius: var(--wb-radius-control);
-  }
   .gen-group h4 {
     margin-bottom: 0.5rem;
     font-size: var(--wb-type-label);
@@ -825,47 +875,6 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
   }
   .gen-explain + .gen-grid { margin-top: 0.75rem; }
 
-  .gen-advanced {
-    margin: 0.75rem 0 1rem;
-    border: 1px solid var(--wb-divider);
-    border-radius: var(--wb-radius-control);
-    background: var(--wb-panel);
-  }
-  .gen-advanced-summary {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: var(--wb-target-min);
-    padding: 0.5rem 1rem;
-    color: var(--wb-text);
-    cursor: pointer;
-    list-style: none;
-  }
-  .gen-advanced-summary::-webkit-details-marker { display: none; }
-  .gen-chevron {
-    flex: none;
-    color: var(--wb-muted);
-    transform: rotate(-90deg);
-    transition: transform 0.2s;
-  }
-  .gen-advanced[open] .gen-chevron { transform: none; }
-  .gen-advanced[open] .gen-advanced-hint { display: none; }
-  .gen-advanced-title {
-    font-size: var(--wb-type-label);
-    font-weight: 700;
-  }
-  .gen-advanced-hint {
-    margin-left: auto;
-    font-size: 0.75rem;
-    color: var(--wb-muted);
-    text-align: right;
-  }
-  .gen-advanced-body {
-    padding: 0 1rem 0.25rem;
-    border-top: 1px solid var(--wb-divider);
-    border-radius: 0 0 var(--wb-radius-control) var(--wb-radius-control);
-    background: var(--wb-surface);
-  }
   .gen-sub { padding: 1rem 0; }
   .gen-sub + .gen-sub { border-top: 1px solid var(--wb-divider); }
   .gen-sub h4 {
@@ -1062,9 +1071,124 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
 @media (prefers-reduced-motion: reduce) {
   #config-section[open],
   #config-section[open]::backdrop,
-  #config-section .gen-chevron,
+  :is(#config-section, #remotetap-section) .gen-chevron,
   #config-section .modal { animation: none; transition: none; }
 }
+/* === REMOTE TAP === */
+#remotetap-section {
+  font-size: var(--wb-type-body);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+
+  h2 { font-size: var(--wb-type-heading); font-weight: 700; }
+
+  /* The endpoint and its one primary action sit on one row; the button lines up with the input. */
+  .rt-connect {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 0.75rem;
+  }
+  .rt-connect-actions { display: flex; gap: 0.5rem; }
+
+  .rt-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    gap: 0.75rem 1rem;
+    padding: 1rem 0;
+  }
+  /* The span-kind list shows its five kinds without scrolling. */
+  #rt-filters-spankinds { min-height: 7.5rem; }
+
+  /* Connection state: a chip with a dot, then the live capture's hint and counts. */
+  #remotetap-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.125rem 0.625rem;
+    border-radius: var(--wb-radius-control);
+    font-size: var(--wb-type-label);
+    font-weight: 600;
+  }
+  #remotetap-status::before {
+    content: '';
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  #remotetap-status.status-disconnected { color: var(--wb-muted); background: var(--wb-panel); }
+  #remotetap-status.status-connecting { color: var(--wb-stale-text); background: var(--wb-stale-fill); }
+  #remotetap-status.status-connected { color: var(--wb-current-text); background: var(--wb-current-fill); }
+  #remotetap-status.status-error { color: var(--wb-error-text); background: var(--wb-error-fill); }
+  .rt-hint {
+    margin-top: 0.5rem;
+    font-size: var(--wb-type-label);
+    color: var(--wb-muted);
+  }
+  .rt-stats {
+    margin-top: 0.5rem;
+    font-size: var(--wb-type-label);
+    color: var(--wb-muted);
+  }
+  .rt-stats span {
+    font-family: var(--wb-font-code);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--wb-text);
+  }
+
+  /* Usage against the retention limits, in the drawer's inset panel. */
+  .remotetap-usage {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+  .usage-item { display: flex; flex-direction: column; gap: 0.25rem; }
+  .usage-label { font-size: var(--wb-type-label); font-weight: 600; color: var(--wb-muted); }
+  .usage-value {
+    font-family: var(--wb-font-code);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--wb-text);
+  }
+  .usage-progress {
+    height: 0.375rem;
+    margin-top: 0.25rem;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--wb-divider);
+  }
+  .usage-progress-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--wb-current-text);
+    transition: width 1s ease;
+  }
+  .usage-progress-fill.warning { background: var(--wb-stale-text); }
+  .usage-progress-fill.danger { background: var(--wb-error-bar); }
+  .usage-warning {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--wb-radius-control);
+    background: var(--wb-stale-fill);
+    color: var(--wb-stale-text);
+    font-size: var(--wb-type-label);
+    font-weight: 600;
+  }
+
+  @media (max-width: 42rem) {
+    .rt-connect { grid-template-columns: minmax(0, 1fr); }
+    .rt-connect-actions .btn { width: 100%; }
+    .remotetap-usage { grid-template-columns: minmax(0, 1fr); }
+  }
+}
+
 .hidden { display: none; }
 .empty { text-align: center; padding: 40px 20px; color: var(--wb-muted); }
 .empty p { font-size: 14px; }
@@ -1161,10 +1285,6 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
 
 /* === LOG/METRIC CONFIG PANEL === */
 /* Severity bars and attribute tables are styled in the Generation drawer block. */
-
-/* Collapse chevron for Remote TAP filters */
-.signal-collapse-btn { background:none; border:none; color:var(--wb-muted); font-size:16px; cursor:pointer; padding:0; line-height:1; transition:transform 0.2s; }
-.signal-collapse-btn:hover { color:var(--wb-text); }
 
 .sev-bar-track.dragging { cursor:grabbing; }
 .sev-chunk { width:5%; height:100%; flex-shrink:0; }
@@ -1348,116 +1468,4 @@ section#ottl-section    { border-left-color: #8b5cf6; }
   0%, 100% { transform: rotate(0deg); }
   25% { transform: rotate(-10deg); }
   75% { transform: rotate(10deg); }
-}
-
-/* === REMOTETAP STATUS === */
-#remotetap-status {
-  margin-top: 16px;
-  font-size: 14px;
-  font-weight: 600;
-  padding: 8px 12px;
-  border-radius: 6px;
-  display: inline-block;
-}
-#remotetap-status.status-disconnected {
-  color: var(--wb-muted);
-  background: var(--wb-panel);
-}
-#remotetap-status.status-connecting {
-  color: var(--wb-stale-text);
-  background: var(--wb-stale-fill);
-}
-#remotetap-status.status-connected {
-  color: var(--wb-current-text);
-  background: var(--wb-current-fill);
-}
-#remotetap-status.status-error {
-  color: var(--wb-error-text);
-  background: var(--wb-error-fill);
-}
-#remotetap-stats {
-  margin-top: 12px;
-  font-size: 13px;
-  color: var(--wb-muted);
-}
-#remotetap-stats p {
-  margin: 0;
-}
-#remotetap-stats span {
-  font-weight: 600;
-  color: var(--wb-text);
-}
-
-/* === REMOTETAP FILTERS === */
-.remotetap-filters { margin-top: 16px; border: 1px solid var(--wb-divider); border-radius: 6px; overflow: hidden; background: var(--wb-surface); }
-.remotetap-filters-header { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--wb-canvas); cursor: pointer; user-select: none; }
-.remotetap-filters-header span { font-size: 13px; font-weight: 600; color: var(--wb-text); }
-.remotetap-filters-body { padding: 16px; }
-.remotetap-filters.collapsed .remotetap-filters-body { display: none; }
-.remotetap-filters.collapsed .signal-collapse-btn { transform: rotate(-90deg); }
-.filter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
-.filter-group label { display: block; font-size: 12px; font-weight: 500; color: var(--wb-muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
-.filter-group input, .filter-group select { width: 100%; padding: 8px 12px; background: var(--wb-surface); border: 1px solid var(--wb-control-border); border-radius: 6px; color: var(--wb-text); font-size: 14px; font-family: "SF Mono", "Fira Code", monospace; }
-.filter-group select[multiple] { min-height: 100px; }
-
-/* === REMOTETAP USAGE === */
-.remotetap-usage {
-  margin-top: 16px;
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 12px;
-  background: var(--wb-surface);
-  border: 1px solid var(--wb-divider);
-  border-radius: 6px;
-  padding: 14px;
-}
-.usage-item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.usage-label {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--wb-muted);
-  font-weight: 600;
-}
-.usage-value {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--wb-text);
-  font-variant-numeric: tabular-nums;
-}
-.usage-progress {
-  height: 4px;
-  background: var(--wb-divider);
-  border-radius: 2px;
-  overflow: hidden;
-  margin-top: 4px;
-}
-.usage-progress-fill {
-  height: 100%;
-  border-radius: 2px;
-  transition: width 1s ease;
-  background: var(--wb-current-text);
-}
-.usage-progress-fill.warning {
-  background: var(--wb-stale-text);
-}
-.usage-progress-fill.danger {
-  background: var(--wb-error-bar);
-}
-.usage-warning {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
-  background: var(--wb-stale-fill);
-  border: 1px solid var(--wb-stale-text);
-  border-radius: 6px;
-  color: var(--wb-stale-text);
-  font-size: 13px;
-  font-weight: 600;
 }

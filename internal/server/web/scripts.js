@@ -2300,8 +2300,6 @@ function wireStaticDashboardUI() {
   if (rtConnect) rtConnect.addEventListener('click', connectRemotetap);
   const rtDisconnect = document.getElementById('remotetap-disconnect-btn');
   if (rtDisconnect) rtDisconnect.addEventListener('click', disconnectRemotetap);
-  const rtFiltersHeader = document.querySelector('.remotetap-filters-header');
-  if (rtFiltersHeader) rtFiltersHeader.addEventListener('click', toggleRemotetapFilters);
 
   const closeDetailBtn = document.getElementById('close-detail-btn');
   if (closeDetailBtn) closeDetailBtn.addEventListener('click', closeDetail);
@@ -2321,10 +2319,6 @@ function wireStaticDashboardUI() {
   narrowDetail.addEventListener('change', () => {
     if (selectedRunID && runs[selectedRunID] && detailTab === 'traces') renderDetail(runs[selectedRunID]);
   });
-}
-
-function toggleRemotetapFilters() {
-  document.getElementById('remotetap-filters').classList.toggle('collapsed');
 }
 
 // --- Remotetap (Live Collector Data) ---
@@ -2369,8 +2363,8 @@ async function connectRemotetap() {
     });
     if (res.ok) {
       const data = await res.json();
-      showRemotetapConnected();
       rtRunID = data.run_id;
+      showRemotetapConnected();
       pollRemotetapStatus();
       pollRemotetapUsage();
       refreshRuns();
@@ -2509,6 +2503,11 @@ function showRemotetapConnected() {
   const statusEl = document.getElementById('remotetap-status');
   statusEl.textContent = 'Connected · Streaming';
   statusEl.className = 'status-connected';
+  // A live capture is still being written: name the job it streams into so it is
+  // not mistaken for a finished one. Called once rtRunID is known.
+  const hint = document.getElementById('remotetap-hint');
+  hint.textContent = 'Streaming into ' + rtRunID + '. Disconnect to finalize the capture.';
+  hint.hidden = false;
 }
 
 function showRemotetapDisconnected() {
@@ -2523,6 +2522,7 @@ function showRemotetapDisconnected() {
   document.getElementById('remotetap-disconnect-btn').disabled = false;
   document.getElementById('remotetap-stats').style.display = 'none';
   document.getElementById('remotetap-usage').style.display = 'none';
+  document.getElementById('remotetap-hint').hidden = true;
   const statusEl = document.getElementById('remotetap-status');
   statusEl.textContent = 'Disconnected';
   statusEl.className = 'status-disconnected';

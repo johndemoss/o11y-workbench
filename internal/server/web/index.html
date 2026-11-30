@@ -390,35 +390,36 @@
 </div>
 
 <!-- === Remotetap Section === -->
-<section id="remotetap-section" class="config-section">
+<section id="remotetap-section">
   <h2>Live Collector Data</h2>
-  <div class="form-grid">
-    <div class="field" style="grid-column: span 2;">
-      <label for="remotetap-endpoint">Remotetap Endpoint</label>
+  <div class="rt-connect">
+    <div class="field">
+      <label for="remotetap-endpoint">Collector endpoint</label>
       <input type="text" id="remotetap-endpoint" placeholder="localhost:12001" value="localhost:12001">
     </div>
-    <div class="field" style="display:flex;align-items:center;gap:8px;padding-top:20px">
+    <div class="rt-connect-actions">
       <button type="button" id="remotetap-connect-btn" class="btn btn-primary">Connect</button>
       <button type="button" id="remotetap-disconnect-btn" class="btn btn-secondary" style="display:none">Disconnect</button>
     </div>
   </div>
 
-  <!-- Filters section (collapsible) -->
-  <div class="remotetap-filters" id="remotetap-filters">
-    <div class="remotetap-filters-header">
-      <span>Filters</span>
-      <button class="signal-collapse-btn">▾</button>
-    </div>
-    <div class="remotetap-filters-body">
-      <div class="filter-grid">
+  <!-- Filters (native disclosure, styled like the drawer's Advanced settings) -->
+  <details class="gen-advanced" id="remotetap-filters" open>
+    <summary>
+      <span class="gen-chevron" aria-hidden="true">▾</span>
+      <span class="gen-advanced-title">Filters</span>
+      <span class="gen-advanced-hint">Services, span kinds, severity, sampling, limits</span>
+    </summary>
+    <div class="gen-advanced-body">
+      <div class="rt-filter-grid">
         <!-- Attribute filters -->
-        <div class="filter-group">
+        <div class="field">
           <label for="rt-filters-services">Services (comma-separated)</label>
           <input type="text" id="rt-filters-services" placeholder="svc1, svc2" />
         </div>
 
-        <div class="filter-group">
-          <label for="rt-filters-spankinds">Span Kinds</label>
+        <div class="field">
+          <label for="rt-filters-spankinds">Span kinds</label>
           <select id="rt-filters-spankinds" multiple>
             <option value="SERVER">SERVER</option>
             <option value="CLIENT">CLIENT</option>
@@ -428,8 +429,8 @@
           </select>
         </div>
 
-        <div class="filter-group">
-          <label for="rt-filters-minlogseverity">Min Log Severity</label>
+        <div class="field">
+          <label for="rt-filters-minlogseverity">Min log severity</label>
           <select id="rt-filters-minlogseverity">
             <option value="">All</option>
             <option value="DEBUG">DEBUG</option>
@@ -440,8 +441,8 @@
         </div>
 
         <!-- Sampling -->
-        <div class="filter-group">
-          <label for="rt-filters-samplingtype">Sampling Type</label>
+        <div class="field">
+          <label for="rt-filters-samplingtype">Sampling type</label>
           <select id="rt-filters-samplingtype">
             <option value="none">None (keep all)</option>
             <option value="head">Head (keep first N)</option>
@@ -450,26 +451,32 @@
           </select>
         </div>
 
-        <div class="filter-group">
-          <label for="rt-filters-samplingrate">Sampling Rate</label>
+        <div class="field">
+          <label for="rt-filters-samplingrate">Sampling rate</label>
           <input type="number" id="rt-filters-samplingrate" placeholder="e.g., 1000" min="0" />
         </div>
 
         <!-- Limits -->
-        <div class="filter-group">
-          <label for="rt-filters-maxspans">Max Spans</label>
+        <div class="field">
+          <label for="rt-filters-maxspans">Max spans</label>
           <input type="number" id="rt-filters-maxspans" value="10000" min="1" />
         </div>
 
-        <div class="filter-group">
-          <label for="rt-filters-maxbytes">Max Bytes</label>
+        <div class="field">
+          <label for="rt-filters-maxbytes">Max bytes</label>
           <input type="number" id="rt-filters-maxbytes" value="10485760" min="1" />
         </div>
       </div>
     </div>
+  </details>
+
+  <div id="remotetap-status" class="status-disconnected">Disconnected</div>
+  <p id="remotetap-hint" class="rt-hint" hidden></p>
+  <div id="remotetap-stats" class="rt-stats" style="display:none">
+    <p>Spans: <span id="rt-span-count">0</span> &middot; Logs: <span id="rt-log-count">0</span> &middot; Metrics: <span id="rt-metric-count">0</span></p>
   </div>
 
-  <div class="remotetap-usage" id="remotetap-usage" style="display: none;">
+  <div class="remotetap-usage gen-group" id="remotetap-usage" style="display: none;">
     <div class="usage-item">
       <span class="usage-label">Spans</span>
       <span class="usage-value" id="rt-usage-spans">0 / 10,000</span>
@@ -488,11 +495,6 @@
       <span>⚠️</span>
       <span>Approaching limits — spans or bytes exceed 80% capacity</span>
     </div>
-  </div>
-
-  <div id="remotetap-status" class="status-disconnected">Disconnected</div>
-  <div id="remotetap-stats" style="display:none">
-    <p>Spans: <span id="rt-span-count">0</span> &middot; Logs: <span id="rt-log-count">0</span> &middot; Metrics: <span id="rt-metric-count">0</span></p>
   </div>
 </section>
 
