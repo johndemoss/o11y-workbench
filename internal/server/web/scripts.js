@@ -1620,6 +1620,7 @@ function renderSpanDetail(trace, node, multiService) {
 }
 
 function openTrace(traceId) {
+  if (!selectedRunID || !runs[selectedRunID]) return;
   const view = traceViewFor(selectedRunID);
   view.openTraceId = traceId;
   view.selectedSpanId = null;
@@ -1628,6 +1629,7 @@ function openTrace(traceId) {
 }
 
 function backToTraceList() {
+  if (!selectedRunID || !runs[selectedRunID]) return;
   const view = traceViewFor(selectedRunID);
   const traceId = view.openTraceId;
   view.openTraceId = null;
