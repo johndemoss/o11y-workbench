@@ -74,6 +74,7 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
   --wb-font-code: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
   --wb-type-label: 0.8125rem;
   --wb-type-body: 0.9375rem;
+  --wb-type-heading: 1.25rem;
   --wb-radius-control: 6px;
   --wb-radius-panel: 10px;
   --wb-target-min: 2.75rem;
@@ -1458,9 +1459,6 @@ body.party-mode .signal-pills label:has(input[value="metrics"]:checked) {
   from { opacity: 1; transform: translateY(0); }
   to { opacity: 0; transform: translateY(20px); }
 }
-
-/* === SECTION ACCENTS === */
-section#ottl-section    { border-left-color: #8b5cf6; }
 
 /* === FAVICON WIGGLE === */
 .favicon-wiggle link[rel="icon"] { animation: favicon-wiggle 0.3s ease-in-out 2; }
