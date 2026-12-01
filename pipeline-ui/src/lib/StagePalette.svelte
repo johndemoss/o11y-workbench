@@ -230,8 +230,9 @@
   .palette-heading { order: -3; }
   .blank-stages { order: -2; }
   .eyebrow { font: 600 11px var(--font-mono); color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: .09em; }
-  .lane-target { order: 1; }
-  .favorites-open .lane-target { order: -1; }
+  /* The lane picker sits between the blank stages and the favorites it applies to, whatever the
+     library's state, so it does not move when Favorites opens. */
+  .lane-target { order: -1; }
 
   .palette-heading h3 {
     margin: 0;
@@ -428,7 +429,6 @@
   @media (max-width: 960px) {
     .palette { width: 100%; }
     .featured { display: none; }
-    .lane-target { order: -1; }
     .palette.favorites-open { max-height: 240px; }
     .library-cards {
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));

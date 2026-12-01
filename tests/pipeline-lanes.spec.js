@@ -209,6 +209,24 @@ test('selecting a second node on a narrow graph keeps the path usable', async ({
   }
 });
 
+test('the Lane picker keeps its place when Favorites opens', async ({ page }) => {
+  await openGraph(page, 1440, 900);
+  const palette = page.locator('[data-od-id="stage-palette"]');
+  const lanePicker = palette.getByRole('radiogroup', { name: 'Lane' });
+  const favorites = palette.getByRole('button', { name: /Favorites/ });
+  // Above the Favorites heading and below the blank stages, closed or open: it does not jump.
+  const closed = await lanePicker.boundingBox();
+  const chips = await palette.locator('.blank-stages').boundingBox();
+  const heading = await favorites.boundingBox();
+  expect(closed.y).toBeGreaterThanOrEqual(chips.y + chips.height);
+  expect(closed.y + closed.height).toBeLessThanOrEqual(heading.y);
+  await favorites.click();
+  await expect(favorites).toHaveAttribute('aria-expanded', 'true');
+  const open = await lanePicker.boundingBox();
+  expect(open.y).toBe(closed.y);
+  expect(open.x).toBe(closed.x);
+});
+
 test('phone palette exposes Favorites without scrolling and leaves canvas space when open', async ({ page }) => {
   await openGraph(page, 390, 700);
   const palette = page.locator('[data-od-id="stage-palette"]');
