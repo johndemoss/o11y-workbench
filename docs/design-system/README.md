@@ -36,15 +36,15 @@ Use text or icons with accessible names as well as color for each state. Target 
 
 ## Adoption status
 
-The Dashboard's Jobs list uses the design system's chips, cards and controls in both themes, as do the Generation drawer and Run Detail; the remaining surfaces are at the states below.
+The shared shell, every Dashboard surface, and the Pipeline Prototyper's Graph and Results use the design system in both themes. The Pipeline Quick and Builder tabs are not yet adapted.
 
 | Surface | State |
 | --- | --- |
-| Shared shell | Uses its colors only |
+| Shared shell | Uses the design system |
 | Run Detail | Uses the design system |
 | Generation drawer | Uses the design system |
 | Jobs | Uses the design system |
 | Remote TAP | Uses the design system |
-| Pipeline Graph | Not yet adapted |
-| Pipeline Results | Not yet adapted |
+| Pipeline Graph | Uses the design system |
+| Pipeline Results | Uses the design system |
 | Pipeline Quick and Builder | Not yet adapted |
