@@ -327,7 +327,9 @@ body.detail-open { padding-right: var(--detail-w); }
   .stat-row { display: flex; flex-wrap: wrap; gap: 1.5rem; }
   .stat .value { font-size: 1.25rem; font-weight: 600; }
   .failed { color: var(--wb-error-text); }
-  .error { background: var(--wb-error-fill); color: var(--wb-error-text); padding: 0.75rem; border-radius: 6px; margin-top: 0.75rem; }
+  /* Error message boxes are divs. The waterfall's error bars, swatches and severity tags are spans
+     that reuse the name; they must not take this padding and margin. */
+  div.error { background: var(--wb-error-fill); color: var(--wb-error-text); padding: 0.75rem; border-radius: 6px; margin-top: 0.75rem; }
   pre { background: var(--wb-canvas); color: var(--wb-text); border: 1px solid var(--wb-divider); border-radius: 6px; padding: 1rem; font-size: 0.8125rem; overflow: auto; max-height: 600px; }
   :focus-visible { outline: 2px solid var(--wb-focus); outline-offset: 2px; }
   .btn-secondary { background: var(--wb-surface); color: var(--wb-text); border: 1px solid var(--wb-control-border); min-height: 2.75rem; }
@@ -375,7 +377,7 @@ body.detail-open { padding-right: var(--detail-w); }
   .severity-tag, .metric-type { display: inline-block; padding: 0 0.5rem; border-radius: 6px; background: var(--wb-panel); color: var(--wb-muted); font-weight: 600; }
   .metric-type { background: var(--wb-metrics-fill); color: var(--wb-metrics-text); }
   .severity-tag.warn { background: var(--wb-stale-fill); color: var(--wb-stale-text); }
-  .severity-tag.error, .severity-tag.fatal { background: var(--wb-error-fill); color: var(--wb-error-text); margin: 0; padding: 0 0.5rem; }
+  .severity-tag.error, .severity-tag.fatal { background: var(--wb-error-fill); color: var(--wb-error-text); }
 
   /* Traces tab: trace list and nested waterfall */
   .trace-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; margin-bottom: 0.5rem; }

@@ -293,6 +293,15 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
       expect(new Set(errorColors).size).toBe(1);
       expect(depthColors).not.toContain(errorColors[0]);
       expect(await errorBars.first().evaluate(el => getComputedStyle(el).backgroundImage)).toBe('none');
+      // An error bar is no taller than the others and sits at the same place in its track: the
+      // error-message box rule (padding, margin) must not reach the spans that reuse the name.
+      const boxes = await waterfall.locator('tr.span-row .span-bar').evaluateAll(els => els.map(el => {
+        const bar = el.getBoundingClientRect();
+        const track = el.closest('.span-track').getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return [bar.height, bar.top - track.top, style.padding, style.marginTop].join('/');
+      }));
+      expect(new Set(boxes).size).toBe(1);
       await expect(waterfall.locator('tr.span-row:has(.severity-tag.error) .severity-tag.error')).toHaveText(['Error', 'Error']);
       // The legend names each depth with its swatch and the error color with its word.
       const legend = detail.locator('.trace-legend');
@@ -300,6 +309,8 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
       await expect(legend.locator('.trace-legend-item')).toHaveText(['0', '1', '2', 'Error']);
       const swatches = legend.locator('.span-swatch');
       expect(await swatches.evaluateAll(els => els.map(el => getComputedStyle(el).backgroundColor))).toEqual([...depthColors, errorColors[0]]);
+      // The legend's swatches share one box, the error swatch included.
+      expect(new Set(await swatches.evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); }))).size).toBe(1);
       // Service stays text beside the name.
       await expect(spanRow(detail, 'db.query').locator('.span-service')).toHaveText('payments');
     }
