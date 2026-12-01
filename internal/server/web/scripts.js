@@ -1144,8 +1144,9 @@ function buildRunCard(r) {
   card.dataset.runId = r.id;
   card.tabIndex = 0;
   card.setAttribute('role', 'button');
-  card.setAttribute('aria-label', 'Open job ' + r.id);
-  // The job whose evidence is open in Run Detail says so; polling re-renders keep it.
+  // Named for what the card shows, so the name stays true whether or not its detail is open;
+  // aria-expanded says which. The job whose evidence is open in Run Detail keeps it across re-renders.
+  card.setAttribute('aria-label', 'Run detail for ' + r.id);
   card.setAttribute('aria-controls', 'detail-section');
   if (r.id === selectedRunID) card.setAttribute('aria-expanded', 'true');
 
