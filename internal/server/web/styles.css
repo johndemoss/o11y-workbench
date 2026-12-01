@@ -77,6 +77,7 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
   --wb-type-label: 0.8125rem;
   --wb-type-body: 0.9375rem;
   --wb-type-heading: 1.25rem;
+  --wb-leading-heading: 1.15;
   --wb-radius-control: 6px;
   --wb-radius-panel: 10px;
   --wb-target-min: 2.75rem;
@@ -259,15 +260,18 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
 /* === RUN DETAIL FLYOUT === */
 /* Run Detail is a sheet docked on the right with its own scrolling. body.detail-open pads the page
    by the sheet's width, so Jobs, Live Collector Data and the Theme select stay in view beside it and
-   nothing is covered. Both are vw, so the page's edge meets the sheet's edge whatever the scrollbar
-   takes. Under the phone breakpoint the sheet is the whole screen and the page keeps its width. */
-body { --detail-w: 60vw; }
+   nothing is covered. The sheet's width and the padding read the same token, so the page's edge meets
+   the sheet's edge whatever the scrollbar takes. Under the phone breakpoint the sheet is the whole
+   screen and the page keeps its width. */
+body { --detail-w: min(60vw, 80rem); }
 body.detail-open { padding-right: var(--detail-w); }
 
 #detail-section {
   --detail-pad: 1.5rem;
   --detail-head-h: 4rem;
   position: fixed;
+  /* Above the page column in any engine; the drawer's top layer and the 1000-layer modals stay above it. */
+  z-index: 1;
   top: 0;
   right: 0;
   bottom: 0;

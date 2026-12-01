@@ -9,7 +9,7 @@ Load this when referring to UI in prompts or commits.
 | Dashboard | App shell (nav, signal-eq) |
 | Config Panel | Generation drawer (native `<dialog>` opened from **Generate telemetry** in the page heading): signals, scenario/seed/stop/rate, logs and metrics size, output, endpoints; topology/span/depth/service, severity, body template, metric types and attributes under Advanced. Scenario `workload` selects flat evidence grammar (`workload.span`) |
 | Jobs List | Run list with filters, pause/stop |
-| Run Detail | Expanded single-run telemetry |
+| Run Detail | Sheet docked on the right with a job's retained telemetry; it pushes the page on a desktop and is the whole screen on a phone |
 | Import Modal | OTLP JSON upload |
 | Scenario Upload Modal | Custom scenario YAML/JSON |
 | OTTL Validate Panel | Validate transform/filter |

@@ -370,6 +370,8 @@ test.describe('Run Detail flyout', () => {
       const active = () => page.evaluate(() => ({ card: document.activeElement.classList.contains('run-card'), id: document.activeElement.dataset.runId }));
       const last = page.locator('.run-card').last();
       const lastId = await last.getAttribute('data-run-id');
+      // The oldest job has finished, so its card has no controls to catch Shift+Tab first.
+      await expect(last.locator('button'), 'the last card is a finished job').toHaveCount(0);
       await last.focus();
       await page.keyboard.press('Enter');
       await expect(title).toBeFocused();
