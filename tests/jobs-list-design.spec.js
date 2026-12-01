@@ -241,10 +241,12 @@ test.describe('Jobs list on the design system', () => {
       await expect(page.locator('.run-card')).toHaveCount(1);
 
       // Tab reaches the job's card, then its Pause; Enter pauses it and focus stays on its card.
+      // The list learns a status on its next poll, so wait for the card to show it.
+      const pause = running.getByRole('button', { name: 'Pause', exact: true });
+      await expect(pause).toBeVisible({ timeout: 10000 });
       await page.keyboard.press('Tab');
       await expect(running).toBeFocused();
       await page.keyboard.press('Tab');
-      const pause = running.getByRole('button', { name: 'Pause', exact: true });
       await expect(pause).toBeFocused();
       expect(await pause.evaluate(el => getComputedStyle(el).outlineStyle)).toBe('solid');
       await page.keyboard.press('Enter');
@@ -256,9 +258,11 @@ test.describe('Jobs list on the design system', () => {
       await page.keyboard.press('Enter');
       await expect.poll(() => status(jobs.running), { timeout: 10000 }).toBe('running');
 
-      // Pause all sits two Tabs after Generate telemetry and pauses every running job.
+      // Pause all sits two Tabs after Generate telemetry and pauses every job the list shows as
+      // running; wait for this job's card to show Pause again after its resume.
       const pauseAll = page.locator('#pause-all-btn');
-      await expect(pauseAll).toBeVisible({ timeout: 10000 });
+      await expect(running.getByRole('button', { name: 'Pause', exact: true })).toBeVisible({ timeout: 10000 });
+      await expect(pauseAll).toBeVisible();
       await page.locator('#open-generator-btn').focus();
       await page.keyboard.press('Tab');
       await page.keyboard.press('Tab');
