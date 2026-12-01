@@ -1145,6 +1145,9 @@ function buildRunCard(r) {
   card.tabIndex = 0;
   card.setAttribute('role', 'button');
   card.setAttribute('aria-label', 'Open job ' + r.id);
+  // The job whose evidence is open in Run Detail says so; polling re-renders keep it.
+  card.setAttribute('aria-controls', 'detail-section');
+  if (r.id === selectedRunID) card.setAttribute('aria-expanded', 'true');
 
   // The headline leads with the state dot and the job's name; the signal chips follow it.
   const statusDot = document.createElement('div');
@@ -1311,16 +1314,42 @@ function renderRunList() {
   }
 }
 
+// The job open in Run Detail is marked expanded on its card at once; buildRunCard keeps it across re-renders.
+function markOpenJob(id) {
+  document.querySelectorAll('#run-list .run-card[aria-expanded]').forEach(card => card.removeAttribute('aria-expanded'));
+  const card = id && document.querySelector('#run-list .run-card[data-run-id="' + CSS.escape(id) + '"]');
+  if (card) card.setAttribute('aria-expanded', 'true');
+}
+
+function inView(el) {
+  const box = el.getBoundingClientRect();
+  return box.top >= 0 && box.bottom <= window.innerHeight;
+}
+
+// Run Detail is a sheet docked on the right. Opening it pads the page by its width (body.detail-open)
+// so the Jobs list stays in view beside it, and moves focus to the title: a keyboard user has left
+// the card, and reads which job is in view before the controls. Selecting another job while the sheet
+// is open updates it in place and leaves focus on that card.
 async function showDetail(id) {
   const section = document.getElementById('detail-section');
+  const opening = section.classList.contains('hidden');
+  const card = document.querySelector('.run-card[data-run-id="' + CSS.escape(id) + '"]');
+  const cardWasInView = !!card && inView(card);
   selectedRunID = id;
   const request = ++detailRequest;
   detailLoading = true;
   section.classList.remove('hidden');
+  document.body.classList.add('detail-open');
+  markOpenJob(id);
+  // The narrower page column reflows, which can push a card that was in view out of it; bring it
+  // back, and no further. A card that was already off-screen is left where it is.
+  if (cardWasInView && !inView(card)) card.scrollIntoView({ block: 'nearest' });
+  // Measure the sheet now, so the first render uses the right column span (see spanDetailColspan).
+  detailNarrow = section.clientWidth <= DETAIL_NARROW_PX;
   document.getElementById('detail-id').textContent = id;
   document.getElementById('detail-content').textContent = 'Loading...';
   lastDetailKey = '';
-  section.scrollIntoView({ behavior: 'smooth' });
+  if (opening) section.querySelector('.detail-head h2').focus({ preventScroll: true });
   try {
     const r = await fetchRunDetail(id, request);
     if (selectedRunID === id && request === detailRequest) detailLoading = false;
@@ -1333,7 +1362,7 @@ async function showDetail(id) {
   }
 }
 
-// Closing only hides the pane: the job keeps running, and polling re-renders
+// Closing only hides the sheet: the job keeps running, and polling re-renders
 // nothing while no job is selected. Focus returns to the job's card, looked up
 // by id since polling re-renders the list.
 function closeDetail() {
@@ -1343,6 +1372,8 @@ function closeDetail() {
   selectedRunID = null;
   detailLoading = false;
   section.classList.add('hidden');
+  document.body.classList.remove('detail-open');
+  markOpenJob(null);
   document.getElementById('detail-id').textContent = '';
   document.getElementById('detail-content').replaceChildren();
   const list = document.getElementById('run-list');
@@ -1372,11 +1403,25 @@ function detailFocusKey() {
   return content && active && content.contains(active) ? active.dataset.focusKey : null;
 }
 
-// Mirrors the stylesheet's phone breakpoint: the waterfall hides its Duration
-// column there, so a selected span's detail must span the remaining columns.
-const narrowDetail = window.matchMedia('(max-width: 42rem)');
+// Mirrors the sheet's container query in styles.css: below 42rem wide the waterfall hides its
+// Duration column, so a selected span's detail must span the remaining columns.
+const DETAIL_NARROW_PX = 42 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+let detailNarrow = false;
 function spanDetailColspan() {
-  return narrowDetail.matches ? 2 : 3;
+  return detailNarrow ? 2 : 3;
+}
+
+// The sheet answers to its own width (the viewport pushing it or a resize), so watch the sheet.
+function watchDetailWidth() {
+  const section = document.getElementById('detail-section');
+  new ResizeObserver(() => {
+    // A hidden sheet reports zero width; showDetail measures it again when it opens.
+    if (section.classList.contains('hidden')) return;
+    const narrow = section.clientWidth <= DETAIL_NARROW_PX;
+    if (narrow === detailNarrow) return;
+    detailNarrow = narrow;
+    if (selectedRunID && runs[selectedRunID] && detailTab === 'traces') renderDetail(runs[selectedRunID]);
+  }).observe(section);
 }
 
 function focusDetailKey(key, preventScroll = true) {
@@ -2307,18 +2352,14 @@ function wireStaticDashboardUI() {
   if (detailSection) {
     detailSection.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
-      // An open trace steps back to its list first; the next Escape closes the pane.
+      // An open trace steps back to its list first; the next Escape closes the sheet.
       if (selectedRunID && runs[selectedRunID] && detailTab === 'traces' && traceView.runId === selectedRunID && traceView.openTraceId) backToTraceList();
       else closeDetail();
     });
   }
 
   wireDetailContentDelegation();
-
-  // Crossing the phone breakpoint changes how many columns a span detail spans.
-  narrowDetail.addEventListener('change', () => {
-    if (selectedRunID && runs[selectedRunID] && detailTab === 'traces') renderDetail(runs[selectedRunID]);
-  });
+  watchDetailWidth();
 }
 
 // --- Remotetap (Live Collector Data) ---

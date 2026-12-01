@@ -37,7 +37,8 @@
   --wb-error-fill: light-dark(#f9e6ec, #472e42);
   --wb-error-text: light-dark(#8a284b, #ffc0d7);
 
-  --wb-font-ui: system-ui, sans-serif;
+  /* The Dashboard's page font, so the reference and the app set text the same way. */
+  --wb-font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --wb-font-code: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
   --wb-type-label: 0.8125rem;
   --wb-type-body: 0.9375rem;

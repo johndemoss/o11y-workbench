@@ -1,5 +1,5 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--wb-canvas); color: var(--wb-text); line-height: 1.5; }
+body { font-family: var(--wb-font-ui); background: var(--wb-canvas); color: var(--wb-text); line-height: 1.5; }
 .app { max-width: 1800px; margin: 0 auto; padding: 16px var(--shell-gutter); }
 header { margin-bottom: 32px; }
 header .logo { display: flex; align-items: center; gap: 10px; }
@@ -70,7 +70,9 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
   --wb-depth-4: light-dark(#8f7a14, #c09a1a);
   --wb-depth-5: light-dark(#a21caf, #f0a6ff);
   --wb-error-bar: light-dark(#c62828, #ff7a90);
-  --wb-font-ui: system-ui, sans-serif;
+  /* One UI font for the page and the drawer: the system sans (SF on macOS, Segoe UI on Windows,
+     Liberation Sans here). docs/design-system/tokens.css carries the same stack. */
+  --wb-font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --wb-font-code: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
   --wb-type-label: 0.8125rem;
   --wb-type-body: 0.9375rem;
@@ -254,24 +256,67 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
   }
 }
 
+/* === RUN DETAIL FLYOUT === */
+/* Run Detail is a sheet docked on the right with its own scrolling. body.detail-open pads the page
+   by the sheet's width, so Jobs, Live Collector Data and the Theme select stay in view beside it and
+   nothing is covered. Both are vw, so the page's edge meets the sheet's edge whatever the scrollbar
+   takes. Under the phone breakpoint the sheet is the whole screen and the page keeps its width. */
+body { --detail-w: 60vw; }
+body.detail-open { padding-right: var(--detail-w); }
+
 #detail-section {
-  font-size: 0.9375rem;
-  line-height: 1.5;
-  font-variant-numeric: tabular-nums;
+  --detail-pad: 1.5rem;
+  --detail-head-h: 4rem;
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--detail-w);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* A control scrolled into view by focus lands below the title bar. */
+  scroll-padding-top: var(--detail-head-h);
+  /* The tables and the waterfall answer to the sheet's own width, not the viewport's. */
+  container-type: inline-size;
   color: var(--wb-text);
   background: var(--wb-surface);
-  border: 1px solid var(--wb-divider);
-  border-radius: 10px;
-  padding: clamp(1rem, 3vw, 1.5rem);
-  min-width: 0;
+  border: 0;
+  border-left: 1px solid var(--wb-divider);
+  border-radius: 0;
+  box-shadow: -16px 0 48px rgba(10, 14, 30, 0.35);
+  font: var(--wb-type-body)/1.5 var(--wb-font-ui);
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+  animation: gen-slide-in 0.22s ease-out;
 
-  h2, .capture-context, .capture-severity, .detail-muted, .measurement, .stat .label { font-size: 0.8125rem; color: var(--wb-muted); }
-  h2 { margin-bottom: 0.5rem; }
-  #detail-id, .measurement, pre, .capture-retained strong { font-family: var(--wb-font-code); }
-  #detail-id { margin-left: 0.5rem; color: var(--wb-text); }
-  .detail-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; }
-  .detail-head h2 { margin: 0; }
+  .capture-context, .capture-severity, .detail-muted, .measurement, .stat .label { font-size: 0.8125rem; color: var(--wb-muted); }
+  .measurement, pre, .capture-retained strong { font-family: var(--wb-font-code); }
+  /* The title names the job and, with the close control, stays put while the evidence scrolls. */
+  .detail-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: var(--detail-head-h);
+    padding: 0 var(--detail-pad);
+    background: var(--wb-surface);
+    border-bottom: 1px solid var(--wb-divider);
+  }
+  .detail-head h2 {
+    min-width: 0;
+    margin: 0;
+    font-size: var(--wb-type-heading);
+    font-weight: 700;
+    line-height: var(--wb-leading-heading);
+    color: var(--wb-muted);
+  }
+  #detail-id { margin-left: 0.5rem; font-family: var(--wb-font-code); color: var(--wb-text); }
+  #detail-content { padding: 1rem var(--detail-pad) 1.5rem; }
   .capture-outcome { color: var(--wb-current-text); font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1.15; }
   .capture-outcome.stopped { color: var(--wb-stale-text); }
   .capture-retained { font-size: 1.25rem; margin: 0.25rem 0 0.5rem; }
@@ -308,7 +353,7 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
   .log-detail pre { white-space: pre-wrap; max-height: 300px; }
   .log-detail-time, .metric-context { display: none; }
 
-  @media (max-width: 42rem) {
+  @container (max-width: 42rem) {
     .log-records { min-width: 0; }
     .log-records th:nth-child(2), .log-records th:nth-child(4), .log-row .measurement { display: none; }
     .log-records .severity-tag { max-width: 12ch; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
@@ -389,7 +434,7 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
   .span-events { margin: 0.25rem 0 0 1rem; font-size: 0.8125rem; }
   .span-detail pre { margin-top: 0.75rem; white-space: pre-wrap; max-height: 300px; }
 
-  @media (max-width: 42rem) {
+  @container (max-width: 42rem) {
     .trace-list { min-width: 0; table-layout: auto; }
     .trace-list :is(th, td):is(:nth-child(2), :last-child) { display: none; }
     .trace-list :is(th, td) { padding: 0.5rem; }
@@ -407,6 +452,12 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
     .span-track { background-size: 50% 100%; }
     .span-tick:nth-child(2), .span-tick:nth-child(3), .span-tick:nth-child(4) { display: none; }
   }
+}
+/* Phone: the sheet is the full screen and covers the shell, like the drawer; the page keeps its width. */
+@media (max-width: 48rem) {
+  body { --detail-w: 100%; }
+  body.detail-open { padding-right: 0; }
+  #detail-section { --detail-pad: 1rem; }
 }
 /* === TELEMETRY CAPTURES HEADING === */
 .captures-heading {
@@ -510,7 +561,9 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
 #detail-section .detail-close:hover { background: var(--wb-panel); }
 
 /* === JOBS === */
+/* The cards stack by the section's own width: on a phone, or beside the Run Detail sheet. */
 #runs-section {
+  container-type: inline-size;
   font-size: var(--wb-type-body);
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
@@ -571,6 +624,8 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
   }
   .run-card:is(:hover, :focus-within) { background: var(--wb-selection-fill); }
   .run-card:is(:hover, :focus-within) :is(.meta, .stats) { color: var(--wb-selection-text); }
+  /* The job open in Run Detail keeps a distinct border, apart from hover and its status. */
+  .run-card[aria-expanded='true'] { border-color: var(--wb-text); }
   .run-card:focus-visible { outline: 2px solid var(--wb-focus); outline-offset: 2px; }
   .run-card .info {
     grid-area: info;
@@ -634,9 +689,9 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
   .signal-badge.logs { background: var(--wb-logs-fill); color: var(--wb-logs-text); }
   .signal-badge.metrics { background: var(--wb-metrics-fill); color: var(--wb-metrics-text); }
 
-  /* A phone stacks the rows: name and chips, hint, counts, then the actions under them. The four
-     filter chips keep one row at their natural width. */
-  @media (max-width: 42rem) {
+  /* A narrow column stacks the rows: name and chips, hint, counts, then the actions under them. The
+     four filter chips keep one row at their natural width. */
+  @container (max-width: 42rem) {
     .filter-bar .signal-pills :is(label, .pill-all) { min-width: 0; }
     .run-card {
       grid-template-columns: minmax(0, 1fr);
@@ -1072,11 +1127,14 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
 @media (prefers-reduced-motion: reduce) {
   #config-section[open],
   #config-section[open]::backdrop,
+  #detail-section,
   :is(#config-section, #remotetap-section) .gen-chevron,
   #config-section .modal { animation: none; transition: none; }
 }
 /* === REMOTE TAP === */
+/* The connect row and the usage panels stack by the section's own width, like the Jobs cards. */
 #remotetap-section {
+  container-type: inline-size;
   font-size: var(--wb-type-body);
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
@@ -1183,7 +1241,7 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
     font-weight: 600;
   }
 
-  @media (max-width: 42rem) {
+  @container (max-width: 42rem) {
     .rt-connect { grid-template-columns: minmax(0, 1fr); }
     .rt-connect-actions .btn { width: 100%; }
     .remotetap-usage { grid-template-columns: minmax(0, 1fr); }
@@ -1289,42 +1347,6 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
 
 .sev-bar-track.dragging { cursor:grabbing; }
 .sev-chunk { width:5%; height:100%; flex-shrink:0; }
-
-/* --- Pipeline promo --- */
-.pipeline-promo {
-  background: linear-gradient(135deg, var(--wb-selection-fill) 0%, var(--wb-surface) 100%);
-  border: 1px solid var(--wb-divider);
-  border-radius: 8px;
-  padding: 32px;
-  margin-bottom: 24px;
-}
-.promo-content h2 {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--wb-text);
-  margin-bottom: 12px;
-}
-.promo-desc {
-  color: var(--wb-muted);
-  font-size: 14px;
-  line-height: 1.6;
-  margin-bottom: 20px;
-  max-width: 600px;
-}
-.promo-cta {
-  display: inline-block;
-  padding: 12px 28px;
-  background: var(--wb-action-fill);
-  color: var(--wb-action-text);
-  font-size: 15px;
-  font-weight: 600;
-  border-radius: 6px;
-  text-decoration: none;
-  transition: background 0.15s;
-}
-.promo-cta:hover {
-  background: var(--wb-action-hover);
-}
 
 /* Footer utility: preserve the Dashboard signal animation toggle. */
 .signal-eq {
