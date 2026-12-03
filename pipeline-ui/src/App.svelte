@@ -646,7 +646,7 @@
 
   /* Only control boundaries take the control-border token; ResultsView keeps its own. */
   .graph-shell :global(:is(button, input, select, textarea):not(.results-view *)),
-  :global(.app-body.legacy) :global(:is(button, input, select, textarea)),
+  :global(.app-body.legacy) :global(:is(button, input, select, textarea):not(.results-view *)),
   :global(.modal-overlay) :global(:is(button, input, select, textarea)) {
     --color-border: var(--graph-control-border);
   }

@@ -59,7 +59,8 @@ test('the run selector downloads a run payload only when Execute needs it', asyn
   await page.getByRole('button', { name: 'Execute', exact: true }).click();
   await expect(page.locator('.results-view')).toContainText(runId);
   await expect(page.locator('.results-view')).toContainText(/evidence current/i);
-  expect(details, 'Execute on Quick fetches the payload once').toEqual([`/api/runs/${runId}`]);
+  await expect.poll(() => details.length, 'Execute on Quick fetches the payload once').toBe(1);
+  expect(details).toEqual([`/api/runs/${runId}`]);
 
   await tab('Graph').click();
   const expand = page.getByRole('button', { name: 'Expand', exact: true });
@@ -67,5 +68,6 @@ test('the run selector downloads a run payload only when Execute needs it', asyn
   await run.selectOption(runId);
   await page.getByRole('button', { name: 'Execute', exact: true }).click();
   await expect(page.locator('.results-view')).toContainText(runId);
-  expect(details, 'Execute on Graph fetches the payload once more').toEqual([`/api/runs/${runId}`, `/api/runs/${runId}`]);
+  await expect.poll(() => details.length, 'Execute on Graph fetches the payload once more').toBe(2);
+  expect(details).toEqual([`/api/runs/${runId}`, `/api/runs/${runId}`]);
 });

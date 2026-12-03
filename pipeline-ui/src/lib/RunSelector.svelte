@@ -21,10 +21,8 @@
 
   let runs: Run[] = $state([])
   let selectedRunId: string = $state('')
-  let selectedRunPayload: unknown = $state(null)
-  let payloadIdentity: { id: string; signal: SignalType } | null = null
-  // Original payloads by `${signal}:${runId}`, filled when Execute needs one.
-  let payloadCache = new Map<string, unknown>()
+  // Run documents by id, fetched when Execute needs one; each signal's payload is read from it.
+  let runDocuments = new Map<string, Record<string, unknown>>()
   let selectionGeneration = 0
   let loading: boolean = $state(false)
   let error: string = $state('')
@@ -62,21 +60,19 @@
     const id = selectedRunId
     const sig = signal
     selectionGeneration++
-    selectedRunPayload = null
-    payloadIdentity = null
     onrunselect?.(id, null, sig)
   })
 
-  /** The run's retained payload for one signal, fetched at most once per run and signal. */
+  /** The run's retained payload for one signal; the run itself is downloaded at most once. */
   async function loadPayload(id: string, sig: SignalType): Promise<unknown> {
-    const key = `${sig}:${id}`
-    if (payloadCache.has(key)) return payloadCache.get(key)
-    const res = await fetch(`/api/runs/${encodeURIComponent(id)}`)
-    if (!res.ok) throw new Error(`Failed to load run details (HTTP ${res.status})`)
-    const data = await res.json()
-    const payload = data[payloadKey(sig)] ?? null
-    payloadCache.set(key, payload)
-    return payload
+    let doc = runDocuments.get(id)
+    if (!doc) {
+      const res = await fetch(`/api/runs/${encodeURIComponent(id)}`)
+      if (!res.ok) throw new Error(`Failed to load run details (HTTP ${res.status})`)
+      doc = await res.json()
+      runDocuments.set(id, doc)
+    }
+    return doc[payloadKey(sig)] ?? null
   }
 
   async function refreshRuns(): Promise<void> {
@@ -87,7 +83,7 @@
       const newRuns: Run[] = Array.isArray(data) ? data : (data.runs || [])
       const prevId = selectedRunId
       runs = newRuns
-      payloadCache.clear()
+      runDocuments.clear()
       if (prevId && newRuns.some(r => r.id === prevId)) {
         selectedRunId = prevId
       } else if (newRuns.length > 0) {
@@ -109,26 +105,16 @@
     const generation = selectionGeneration
     const current = () => generation === selectionGeneration && id === selectedRunId && sig === signal
     try {
-      // The original payload is fetched here, once per run and signal; a failed fetch shows the
-      // error and executes without a baseline, as before.
-      let baseline: unknown = null
-      let failure: string | null = null
+      // The original payload is fetched here, once per run; a failed fetch shows the error and
+      // executes without a baseline, as before.
+      let original: unknown = null
       try {
-        baseline = await loadPayload(id, sig)
+        original = await loadPayload(id, sig)
       } catch (e) {
-        failure = e instanceof Error ? e.message : 'Failed to load run details'
+        if (current()) error = e instanceof Error ? e.message : 'Failed to load run details'
       }
       if (!current()) return
-      if (failure) {
-        error = failure
-        payloadIdentity = null
-        selectedRunPayload = null
-      } else {
-        payloadIdentity = { id, signal: sig }
-        selectedRunPayload = baseline
-      }
-      onrunselect?.(id, selectedRunPayload, sig)
-      const original = payloadIdentity?.id === id && payloadIdentity.signal === sig ? selectedRunPayload : null
+      onrunselect?.(id, original, sig)
       const res = await fetch(
         withCollectorVersion(
           `/api/ottl/pipeline/execute?run_id=${encodeURIComponent(id)}&signal=${encodeURIComponent(sig)}`,
