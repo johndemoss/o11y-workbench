@@ -23,7 +23,8 @@
   let selectedRunId: string = $state('')
   let selectedRunPayload: unknown = $state(null)
   let payloadIdentity: { id: string; signal: SignalType } | null = null
-  let payloadFetch: Promise<void> | null = null
+  // Original payloads by `${signal}:${runId}`, filled when Execute needs one.
+  let payloadCache = new Map<string, unknown>()
   let selectionGeneration = 0
   let loading: boolean = $state(false)
   let error: string = $state('')
@@ -55,7 +56,8 @@
     }
   })
 
-  // Get-by-id once on select/signal change; cache payload for execute→originalData
+  // A selection change only records the choice. The run's payload is large and is fetched when
+  // Execute needs it (see loadPayload), never on mount or on a tab or signal switch.
   $effect(() => {
     const id = selectedRunId
     const sig = signal
@@ -63,33 +65,19 @@
     selectedRunPayload = null
     payloadIdentity = null
     onrunselect?.(id, null, sig)
-    if (!id) {
-      payloadFetch = null
-      return
-    }
-    let cancelled = false
-    const current = () => !cancelled && id === selectedRunId && sig === signal
-    const p = (async () => {
-      try {
-        const res = await fetch(`/api/runs/${encodeURIComponent(id)}`)
-        if (!current()) return
-        if (!res.ok) throw new Error(`Failed to load run details (HTTP ${res.status})`)
-        const data = await res.json()
-        if (!current()) return
-        selectedRunPayload = data[payloadKey(sig)] ?? null
-        payloadIdentity = { id, signal: sig }
-        onrunselect?.(id, selectedRunPayload, sig)
-      } catch (e) {
-        if (current()) {
-          selectedRunPayload = null
-          onrunselect?.(id, null, sig)
-          error = e instanceof Error ? e.message : 'Failed to load run details'
-        }
-      }
-    })()
-    payloadFetch = p
-    return () => { cancelled = true }
   })
+
+  /** The run's retained payload for one signal, fetched at most once per run and signal. */
+  async function loadPayload(id: string, sig: SignalType): Promise<unknown> {
+    const key = `${sig}:${id}`
+    if (payloadCache.has(key)) return payloadCache.get(key)
+    const res = await fetch(`/api/runs/${encodeURIComponent(id)}`)
+    if (!res.ok) throw new Error(`Failed to load run details (HTTP ${res.status})`)
+    const data = await res.json()
+    const payload = data[payloadKey(sig)] ?? null
+    payloadCache.set(key, payload)
+    return payload
+  }
 
   async function refreshRuns(): Promise<void> {
     try {
@@ -99,6 +87,7 @@
       const newRuns: Run[] = Array.isArray(data) ? data : (data.runs || [])
       const prevId = selectedRunId
       runs = newRuns
+      payloadCache.clear()
       if (prevId && newRuns.some(r => r.id === prevId)) {
         selectedRunId = prevId
       } else if (newRuns.length > 0) {
@@ -120,9 +109,26 @@
     const generation = selectionGeneration
     const current = () => generation === selectionGeneration && id === selectedRunId && sig === signal
     try {
-      if (payloadFetch) await payloadFetch
+      // The original payload is fetched here, once per run and signal; a failed fetch shows the
+      // error and executes without a baseline, as before.
+      let baseline: unknown = null
+      let failure: string | null = null
+      try {
+        baseline = await loadPayload(id, sig)
+      } catch (e) {
+        failure = e instanceof Error ? e.message : 'Failed to load run details'
+      }
       if (!current()) return
-      const baseline = payloadIdentity?.id === id && payloadIdentity.signal === sig ? selectedRunPayload : null
+      if (failure) {
+        error = failure
+        payloadIdentity = null
+        selectedRunPayload = null
+      } else {
+        payloadIdentity = { id, signal: sig }
+        selectedRunPayload = baseline
+      }
+      onrunselect?.(id, selectedRunPayload, sig)
+      const original = payloadIdentity?.id === id && payloadIdentity.signal === sig ? selectedRunPayload : null
       const res = await fetch(
         withCollectorVersion(
           `/api/ottl/pipeline/execute?run_id=${encodeURIComponent(id)}&signal=${encodeURIComponent(sig)}`,
@@ -137,9 +143,9 @@
       const data = await res.json()
       if (!current()) return
       if (!res.ok) {
-        onresult?.(null, data.error || 'Execution failed', id, baseline, yaml, sig)
+        onresult?.(null, data.error || 'Execution failed', id, original, yaml, sig)
       } else {
-        onresult?.(data as PipelineResult, undefined, id, baseline, yaml, sig)
+        onresult?.(data as PipelineResult, undefined, id, original, yaml, sig)
       }
     } catch (e: unknown) {
       if (current()) onresult?.(null, e instanceof Error ? e.message : 'Network error', id, null, yaml, sig)
