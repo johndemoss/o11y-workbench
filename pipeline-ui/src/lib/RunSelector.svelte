@@ -246,8 +246,9 @@
 
   .pill-toggle button.active,
   .pill-toggle button[aria-checked='true'] {
-    background: var(--action-bg);
-    color: var(--action-fg);
+    background: var(--selection-bg);
+    color: var(--selection-fg);
+    box-shadow: inset 0 0 0 1px var(--selection-fg);
   }
 
   .pill-toggle button:disabled {
@@ -257,29 +258,29 @@
 
   .run-controls {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 36px;
+    grid-template-columns: minmax(0, 1fr) 44px;
     gap: 6px;
     align-items: center;
   }
 
   select {
     width: 100%;
-    min-height: 36px;
+    min-height: 44px;
     padding: 4px 8px;
     border: 1px solid var(--color-border, #334155);
-    border-radius: var(--radius-sm, 4px);
+    border-radius: var(--radius-md, 6px);
     background: var(--color-bg, transparent);
     color: var(--color-text, inherit);
     font-size: 12px;
   }
 
   .ghost-icon {
-    width: 36px;
-    height: 36px;
-    min-height: 36px;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
     padding: 0;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm, 4px);
+    border-radius: var(--radius-md, 6px);
     background: var(--color-bg);
     color: var(--color-text-secondary);
     cursor: pointer;
@@ -295,12 +296,12 @@
     justify-content: center;
     gap: 0.4rem;
     width: 100%;
-    min-height: 36px;
+    min-height: 44px;
     padding: 6px 12px;
     background: var(--action-bg, var(--color-primary, #3b82f6));
     color: var(--action-fg, var(--color-text, #f1f5f9));
     border: none;
-    border-radius: var(--radius-sm, 4px);
+    border-radius: var(--radius-md, 6px);
     font-size: 13px;
     cursor: pointer;
     white-space: nowrap;

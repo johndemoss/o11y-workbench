@@ -124,7 +124,8 @@
     flex-direction: column;
   }
 
-  .legacy { background:var(--color-bg); }
+  /* `.legacy` (Quick, Pipeline) paints no canvas of its own: the shell's paper shows through and
+     grows with the content. App.svelte keys the design-system remap on the same class. */
 
   .version { margin-left:auto; padding:4px 8px; }
 </style>

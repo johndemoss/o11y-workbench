@@ -4,6 +4,11 @@ import { extractOttlLines, buildProcessorFromOttlLines } from './snippets'
 import { withCollectorVersion } from './collector-version'
 import { onDestroy } from 'svelte'
 
+const stageTypes: { value: StageType; label: string }[] = [
+  { value: 'transform', label: 'Transform' },
+  { value: 'filter', label: 'Filter' },
+]
+
 let {
   stage,
   processor,
@@ -91,6 +96,19 @@ function handleTypeToggle() {
   emitProcessor(next, newType)
 }
 
+/** WAI-ARIA radio group: the checked chip is the one tab stop; arrows move selection with focus. */
+function handleTypeKey(e: KeyboardEvent) {
+  const current = stageTypes.findIndex((t) => t.value === stage.type)
+  let next = current
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (current + 1) % stageTypes.length
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (current - 1 + stageTypes.length) % stageTypes.length
+  else return
+  e.preventDefault()
+  if (next !== current) handleTypeToggle()
+  const chips = (e.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="radio"]')
+  chips[next]?.focus()
+}
+
 function handleErrorModeChange(e: Event) {
   const val = (e.target as HTMLSelectElement).value as ErrorMode | ''
   const mode = (val || 'ignore') as ErrorMode
@@ -173,13 +191,26 @@ async function handleCheck() {
 
   <div class="meta-row">
     <label for="error-mode">Error mode</label>
-    <button
+    <!-- svelte-ignore a11y_interactive_supports_focus -->
+    <!-- Focus lives on the checked chip (roving tabindex); the group itself is not a tab stop. -->
+    <div
       id="stage-type-toggle"
-      type="button"
-      class="ghost type-switch"
-      onclick={handleTypeToggle}
+      class="type-chips"
+      role="radiogroup"
+      aria-label="Stage type"
       title="Switch stage type"
-    >{stage.type} ⇄</button>
+      onkeydown={handleTypeKey}
+    >
+      {#each stageTypes as t (t.value)}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={stage.type === t.value}
+          tabindex={stage.type === t.value ? 0 : -1}
+          onclick={() => stage.type !== t.value && handleTypeToggle()}
+        >{t.label}</button>
+      {/each}
+    </div>
   </div>
   <select
     id="error-mode"
@@ -271,8 +302,9 @@ async function handleCheck() {
 
   .meta-row {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 8px;
   }
 
@@ -280,11 +312,21 @@ async function handleCheck() {
     margin-top: 0;
   }
 
-  .type-switch {
-    min-height: 28px;
-    padding: 2px 8px;
-    font: 11px var(--font-mono);
-    color: var(--color-text-secondary);
+  .type-chips { display: flex; gap: 6px; }
+  .type-chips button {
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .type-chips button[aria-checked='true'],
+  .type-chips button[aria-checked='true']:hover {
+    background: var(--selection-bg);
+    border-color: var(--selection-fg);
+    color: var(--selection-fg);
   }
 
   .help {
@@ -320,7 +362,7 @@ async function handleCheck() {
   }
 
   .toolbar button {
-    min-height: 36px;
+    min-height: 44px;
     font-size: 12px;
   }
 

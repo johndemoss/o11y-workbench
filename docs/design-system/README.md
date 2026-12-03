@@ -36,7 +36,7 @@ Use text or icons with accessible names as well as color for each state. Target 
 
 ## Adoption status
 
-The shared shell, every Dashboard surface, and the Pipeline Prototyper's Graph and Results use the design system in both themes. The Pipeline Quick and Builder tabs are not yet adapted.
+The shared shell, every Dashboard surface, and every Pipeline Prototyper tab (Quick, Graph, Builder, Results) use the design system in both themes.
 
 | Surface | State |
 | --- | --- |
@@ -47,4 +47,4 @@ The shared shell, every Dashboard surface, and the Pipeline Prototyper's Graph a
 | Remote TAP | Uses the design system |
 | Pipeline Graph | Uses the design system |
 | Pipeline Results | Uses the design system |
-| Pipeline Quick and Builder | Not yet adapted |
+| Pipeline Quick and Builder | Uses the design system |

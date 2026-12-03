@@ -1,6 +1,6 @@
 <script lang="ts">
   import RunSelector from './RunSelector.svelte'
-  import type { PipelineResult, SignalType } from './types'
+  import type { PipelineResult, SignalType, StageType } from './types'
   import { dump } from 'js-yaml'
 
   let {
@@ -13,9 +13,27 @@
     onrunselect?: (runId: string, data: unknown, signal: SignalType) => void
   } = $props()
 
-  let quickType: 'transform' | 'filter' = $state('transform')
+  const types: { value: StageType; label: string }[] = [
+    { value: 'transform', label: 'Transform' },
+    { value: 'filter', label: 'Filter' },
+  ]
+
+  let quickType: StageType = $state('transform')
   let statements: string = $state('')
   let signal: SignalType = $state('traces')
+
+  /** WAI-ARIA radio group: the checked chip is the one tab stop; arrows move selection with focus. */
+  function onTypeKey(e: KeyboardEvent) {
+    const current = types.findIndex((t) => t.value === quickType)
+    let next = current
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (current + 1) % types.length
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (current - 1 + types.length) % types.length
+    else return
+    e.preventDefault()
+    quickType = types[next].value
+    const chips = (e.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="radio"]')
+    chips[next]?.focus()
+  }
 
   let yaml = $derived.by(() => {
     const lines = statements.split('\n').map(s => s.trim()).filter(Boolean)
@@ -32,83 +50,104 @@
 </script>
 
 <div class="quick-tab">
-  <h2>Quick {quickType === 'transform' ? 'Transform' : 'Filter'}</h2>
+  <header class="tab-heading">
+    <span>PIPELINE / QUICK</span>
+    <h2>Quick {quickType}</h2>
+  </header>
 
-  <div class="type-toggle">
-    <label class="toggle-option {quickType === 'transform' ? 'active' : ''}">
-      <input type="radio" name="quickType" value="transform" bind:group={quickType} />
-      Transform
-    </label>
-    <label class="toggle-option {quickType === 'filter' ? 'active' : ''}">
-      <input type="radio" name="quickType" value="filter" bind:group={quickType} />
-      Filter
-    </label>
+  <!-- svelte-ignore a11y_interactive_supports_focus -->
+  <!-- Focus lives on the checked chip (roving tabindex); the group itself is not a tab stop. -->
+  <div class="type-chips" role="radiogroup" aria-label="Stage type" onkeydown={onTypeKey}>
+    {#each types as t (t.value)}
+      <button
+        type="button"
+        role="radio"
+        aria-checked={quickType === t.value}
+        tabindex={quickType === t.value ? 0 : -1}
+        onclick={() => quickType = t.value}
+      >{t.label}</button>
+    {/each}
   </div>
 
   <div class="statements-section">
-    <label for="statements">OTTL Statements</label>
+    <label for="statements">OTTL statements</label>
     <textarea
       id="statements"
       bind:value={statements}
-      placeholder='set(attributes["service"], "demo")'
-      rows="5"
+      placeholder={quickType === 'filter'
+        ? 'kind == "SpanKind" and name == "GET /cart"'
+        : 'set(attributes["service"], "demo")'}
+      rows="6"
     ></textarea>
   </div>
 
-  <RunSelector pipelineYaml={yaml} bind:signal {onresult} {onrunselect} />
+  <section class="execution-section">
+    <h2>Execute</h2>
+    <RunSelector pipelineYaml={yaml} bind:signal {onresult} {onrunselect} />
+  </section>
 </div>
 
 <style>
   .quick-tab {
-    padding: var(--space-md, 1rem);
-  }
-  h2 {
-    font-size: var(--font-size-lg, 1.1rem);
-    margin-bottom: var(--space-md, 1rem);
-    color: var(--color-text, #f1f5f9);
-  }
-  .type-toggle {
     display: flex;
-    gap: var(--space-sm, 0.5rem);
-    margin-bottom: var(--space-md, 1rem);
+    flex-direction: column;
+    gap: 16px;
   }
-  .toggle-option {
-    padding: var(--space-sm, 0.5rem) var(--space-md, 1rem);
-    border: 1px solid var(--color-border, #334155);
-    border-radius: var(--radius-md, 6px);
-    cursor: pointer;
-    font-size: var(--font-size-sm, 0.8rem);
-    color: var(--color-text-secondary, #94a3b8);
-    background: var(--color-surface, #1e293b);
+  /* Same heading pattern as the Graph tab's `.author-heading` and the Pipeline Builder. */
+  .tab-heading { color: var(--shell-text); }
+  .tab-heading span { font: 600 10px var(--font-mono); letter-spacing: .1em; color: var(--shell-muted); }
+  .tab-heading h2 { font-size: clamp(22px, 2vw, 32px); margin: 2px 0 0; }
+
+  .type-chips { display: flex; gap: 6px; }
+  .type-chips button {
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 12px;
+    font-weight: 600;
   }
-  .toggle-option.active {
-    background: var(--color-primary, #3b82f6);
-    color: white;
-    border-color: var(--color-primary, #3b82f6);
+  .type-chips button[aria-checked='true'],
+  .type-chips button[aria-checked='true']:hover {
+    background: var(--selection-bg);
+    border-color: var(--selection-fg);
+    color: var(--selection-fg);
   }
-  .toggle-option input { display: none; }
-  .statements-section {
-    margin-bottom: var(--space-md, 1rem);
-  }
+
   .statements-section label {
     display: block;
-    margin-bottom: var(--space-xs, 0.25rem);
-    font-size: var(--font-size-sm, 0.8rem);
-    color: var(--color-text-secondary, #94a3b8);
+    margin-bottom: 6px;
+    font-size: 12px;
+    color: var(--color-text-secondary);
   }
   textarea {
     width: 100%;
-    padding: var(--space-sm, 0.5rem);
-    border: 1px solid var(--color-border, #334155);
-    border-radius: var(--radius-md, 6px);
-    background: var(--color-bg, #0f172a);
-    color: var(--color-text, #f1f5f9);
-    font-family: var(--font-mono, monospace);
-    font-size: var(--font-size-sm, 0.8rem);
+    min-height: 160px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.5;
     resize: vertical;
   }
-  textarea:focus {
-    outline: none;
-    border-color: var(--color-primary, #3b82f6);
+
+  /* Same Execute/Results sections as the Pipeline Builder (App.svelte). */
+  .execution-section {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--color-border);
+  }
+  .execution-section h2 {
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+    margin: 0 0 12px 0;
+    color: var(--color-text);
+  }
+  .execution-section :global(.run-selector) {
+    max-width: 420px;
   }
 </style>

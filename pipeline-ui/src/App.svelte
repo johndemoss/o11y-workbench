@@ -548,15 +548,18 @@
       {/if}
     </div>
   {:else}
-    <div class="signal-bar">
-      <label for="signal-select">Signal</label>
-      <select id="signal-select" bind:value={selectedSignal}>
-        <option value="traces">traces</option>
-        <option value="logs">logs</option>
-        <option value="metrics">metrics</option>
-      </select>
-    </div>
-    <PipelineBuilder {pipeline} signal={selectedSignal} pipelineYaml={pipelineYaml} onValidate={handleValidate} onImport={openImport} onchange={handlePipelineChange} />
+    <PipelineBuilder {pipeline} signal={selectedSignal} pipelineYaml={pipelineYaml} onValidate={handleValidate} onImport={openImport} onchange={handlePipelineChange}>
+      {#snippet signalBar()}
+        <div class="signal-bar">
+          <label for="signal-select">Signal</label>
+          <select id="signal-select" bind:value={selectedSignal}>
+            <option value="traces">traces</option>
+            <option value="logs">logs</option>
+            <option value="metrics">metrics</option>
+          </select>
+        </div>
+      {/snippet}
+    </PipelineBuilder>
     <section class="execution-section"><h2>Execute</h2><RunSelector {pipelineYaml} bind:signal={selectedSignal} onresult={(r, e, id, payload, yaml, signal) => handleExecuteResult(r, e, id, payload, yaml, signal, 'pipeline')} onrunselect={(id, payload, signal) => handleRunSelect('pipeline', id, payload, signal)} /></section>
   {/if}
   {#if activeTab !== 'graph'}
@@ -605,11 +608,13 @@
   .author-heading span { font: 600 10px var(--font-mono); letter-spacing: .1em; color: var(--shell-muted); }
   .author-heading h2 { font-size: clamp(22px, 2vw, 32px); margin: 2px 0 0; }
   .inspector-column { min-height: 0; overflow: auto; background: var(--color-surface-2); border-inline-start: 1px solid var(--color-border); }
-  .layout {
-    display: grid;
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-    overflow: hidden;
+  /* One source for the design-system remap. Every scope sets color-scheme so light-dark() follows
+     the shell's Theme select: the Graph shell (canvas, inspector, Execute & Results bar and its
+     viewport dialog), the Quick/Pipeline body with its modals, and the import dialog. ResultsView
+     carries its own remap on .results-view, which overrides what it inherits from here. */
+  .graph-shell,
+  :global(.app-body.legacy),
+  :global(.modal-overlay) {
     color-scheme: var(--shell-scheme, light dark);
     --color-bg: light-dark(#f2f5fb, #1a1b26);
     --color-surface: light-dark(#fff, #202332);
@@ -627,20 +632,35 @@
     --color-warning-bg: light-dark(#fff0cc, #493b25);
     --color-success-text: light-dark(#225638, #a9e7c4);
     --color-success-bg: light-dark(#e2f3e9, #253c35);
+    --action-bg: light-dark(#1f59cf, #7aa2f7);
+    --action-fg: light-dark(#fff, #16213a);
+    /* Selection (checked chips and pills) is not an action: quieter than --action-bg, with a border. */
+    --selection-bg: light-dark(#dfebff, #354775);
+    --selection-fg: light-dark(#1b3e88, #e3ecff);
     --graph-control-border: light-dark(#7688a6, #7885a9);
     --graph-traces: light-dark(#234a99, #b6ceff);
     --graph-logs: light-dark(#59358e, #dfc8ff);
     --graph-metrics: light-dark(#175671, #a9e4f5);
     color: var(--color-text);
+  }
+
+  /* Only control boundaries take the control-border token; ResultsView keeps its own. */
+  .graph-shell :global(:is(button, input, select, textarea):not(.results-view *)),
+  :global(.app-body.legacy) :global(:is(button, input, select, textarea)),
+  :global(.modal-overlay) :global(:is(button, input, select, textarea)) {
+    --color-border: var(--graph-control-border);
+  }
+
+  .layout {
+    display: grid;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    overflow: hidden;
     grid-template-columns: 360px minmax(0, 1fr);
     gap: 0;
     align-items: stretch;
     flex: 1 0 400px;
     min-height: 400px;
-  }
-
-  .layout :global(:is(button, input, select, textarea)) {
-    --color-border: var(--graph-control-border);
   }
 
   .layout.inspecting { grid-template-columns: 360px minmax(0, 1fr) 290px; }
@@ -818,18 +838,25 @@
   .signal-bar {
     display: flex;
     align-items: center;
-    gap: .5rem;
-    margin-bottom: 1rem;
-    color: var(--color-text);
+    gap: 8px;
+    color: var(--color-text-secondary);
+  }
+
+  .signal-bar label {
+    margin: 0;
+    font-size: 12px;
   }
 
   .signal-bar select {
-    padding: .35rem .6rem;
-    border-radius: 6px;
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: inherit;
+    width: auto;
+    min-width: 120px;
     min-height: 44px;
+    font-size: 13px;
+  }
+
+  /* The Execute controls keep the Graph column's width inside the full-width Builder column. */
+  .execution-section :global(.run-selector) {
+    max-width: 420px;
   }
 
   .execution-section,
@@ -843,7 +870,7 @@
   .results-section h2 {
     font-size: var(--font-size-lg);
     font-weight: 600;
-    margin: 0 0 .75rem 0;
+    margin: 0 0 12px 0;
     color: var(--color-text);
   }
 

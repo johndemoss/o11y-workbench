@@ -278,8 +278,9 @@
 
   .pill-toggle button.active,
   .pill-toggle button[aria-checked='true'] {
-    background: var(--action-bg);
-    color: var(--action-fg);
+    background: var(--selection-bg);
+    color: var(--selection-fg);
+    box-shadow: inset 0 0 0 1px var(--selection-fg);
   }
 
   .blank-stages {

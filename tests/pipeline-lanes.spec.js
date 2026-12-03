@@ -404,7 +404,7 @@ for (const signal of ['logs', 'metrics']) {
     await openGraph(page, 1365, 768);
     await page.getByRole('navigation', { name: 'Pipeline views' }).getByRole('button', { name: 'Pipeline', exact: true }).click();
     await page.locator('#signal-select').selectOption(signal);
-    await page.getByRole('button', { name: '+ Add Stage' }).click();
+    await page.getByRole('button', { name: 'Add stage' }).click();
     const editor = page.locator('[data-od-id="stage-editor-body"]');
     await expect(editor.locator('#stage-context')).toHaveText(`${signals[signal].label} / ${signals[signal].context} context`);
     const statement = `set(attributes["pipeline_tab"], "${signal}")`;
