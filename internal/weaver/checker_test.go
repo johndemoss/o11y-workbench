@@ -283,6 +283,33 @@ func TestCheck_ReportTimeout(t *testing.T) {
 	if res.Status != StatusTimeout || !strings.Contains(res.Message, "did not produce its report within 600ms") {
 		t.Fatalf("status %s: %s", res.Status, res.Message)
 	}
+	// A failure at any step carries Weaver's last output, here its start-up lines.
+	if !strings.Contains(res.Message, "Weaver's last output:\n") || !strings.Contains(res.Message, "OTLP gRPC listener started") {
+		t.Errorf("timeout message lacks Weaver's last output: %q", res.Message)
+	}
+	waitGone(t, fakePID(t, fakeDir(t)))
+}
+
+func TestCheck_ExportCrashCarriesWeaversLastOutput(t *testing.T) {
+	cfg := fakeWeaver(t, "crashexport", "testdata")
+	res := checkOnce(t, cfg, "traces", fixtureTrace, fixtureTrace)
+	if res.Status != StatusError || !strings.Contains(res.Message, "Weaver failed while checking the executed input") {
+		t.Fatalf("status %s: %s", res.Status, res.Message)
+	}
+	if !strings.Contains(res.Message, "traces export crashed on purpose") {
+		t.Errorf("error message lacks Weaver's last output: %q", res.Message)
+	}
+	waitGone(t, fakePID(t, fakeDir(t)))
+}
+
+func TestCheck_TotalDeadlineDuringExportIsATimeout(t *testing.T) {
+	cfg := fakeWeaver(t, "hangexport", "testdata")
+	cfg.ExportTimeout = 10 * time.Second
+	cfg.TotalTimeout = 800 * time.Millisecond
+	res := checkOnce(t, cfg, "traces", fixtureTrace, fixtureTrace)
+	if res.Status != StatusTimeout || !strings.Contains(res.Message, "the check did not finish within 800ms: weaver was still receiving the export") {
+		t.Fatalf("status %s: %s", res.Status, res.Message)
+	}
 	waitGone(t, fakePID(t, fakeDir(t)))
 }
 
@@ -312,7 +339,7 @@ func TestCheck_ReportTooLarge(t *testing.T) {
 	cfg := fakeWeaver(t, "bigreport", "testdata")
 	cfg.MaxReportBytes = 1024
 	res := checkOnce(t, cfg, "traces", fixtureTrace, fixtureTrace)
-	if res.Status != StatusError || !strings.Contains(res.Message, "exceeds 1024 bytes") {
+	if res.Status != StatusError || !strings.Contains(res.Message, "exceeds 1024 bytes") || !strings.Contains(res.Message, "Weaver's last output:") {
 		t.Fatalf("status %s: %s", res.Status, res.Message)
 	}
 }

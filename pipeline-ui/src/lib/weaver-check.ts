@@ -20,6 +20,9 @@ export async function requestWeaverCheck(runId: string, signal: SignalType, yaml
     if (!res.ok) {
       return { phase: 'failed', message: data?.error || `Request failed with status ${res.status}` }
     }
+    if (!data) {
+      return { phase: 'failed', message: 'Weaver check returned no result' }
+    }
     return { phase: 'done', result: data as WeaverCheckResult }
   } catch (e) {
     return { phase: 'failed', message: e instanceof Error ? e.message : 'Network error' }

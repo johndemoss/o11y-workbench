@@ -25,20 +25,23 @@ func (s *Server) handlePipelineWeaverCheck(w http.ResponseWriter, r *http.Reques
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "run_id is required (as ?run_id=X or in JSON body)"})
 		return
 	}
-	if signal == "" {
-		signal = "traces"
-	}
 	run := s.store.Get(runID)
 	if run == nil {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "run not found: " + runID})
 		return
 	}
+	// Before the pipeline resolves the signal from a collector config, the
+	// response can only name the requested one.
+	displaySignal := signal
+	if displaySignal == "" {
+		displaySignal = "traces"
+	}
 	unavailable := func(reason string) {
-		res := &weaver.CheckResult{Status: weaver.StatusUnavailable, Message: reason, Signal: signal}
+		var version, registry string
 		if s.weaver != nil {
-			res.WeaverVersion, res.Registry = s.weaver.Version(), s.weaver.Registry()
+			version, registry = s.weaver.Version(), s.weaver.Registry()
 		}
-		writeJSON(w, http.StatusOK, res)
+		writeJSON(w, http.StatusOK, weaver.Unavailable(displaySignal, reason, version, registry))
 	}
 	// Eligibility comes first: provisioning the check would not make this run
 	// checkable, so the person should hear about the run.
@@ -55,18 +58,18 @@ func (s *Server) handlePipelineWeaverCheck(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	run, data, result, ok := s.executePipelineForRequest(w, r, pipelineYAML, runID, signal)
+	execution, ok := s.executePipelineForRequest(w, r, pipelineYAML, runID, signal)
 	if !ok {
 		return
 	}
-	res, err := s.weaver.Check(r.Context(), signal, data, result.FinalData)
+	res, err := s.weaver.Check(r.Context(), execution.signal, execution.input, execution.result.FinalData)
 	if err != nil {
 		// The request was cancelled or the server is closing; nobody is waiting.
 		return
 	}
-	if run.CaptureTruncated {
+	if execution.run.CaptureTruncated {
 		res.Partial = true
-		note := fmt.Sprintf("retained capture truncated: %d items not retained", run.CaptureDropped)
+		note := fmt.Sprintf("retained capture truncated: %d items not retained", execution.run.CaptureDropped)
 		if res.PartialReason == "" {
 			res.PartialReason = note
 		} else {

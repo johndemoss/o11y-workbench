@@ -1,7 +1,9 @@
 package weaver
 
 import (
+	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -123,5 +125,21 @@ func TestParseReport_IgnoresSeenRegistry(t *testing.T) {
 	}
 	if _, err := parseReport([]byte(`{`)); err == nil {
 		t.Error("invalid JSON parsed without an error")
+	}
+}
+
+func TestUnavailableResultIsEmptyNotNull(t *testing.T) {
+	data, err := json.Marshal(Unavailable("traces", "not provisioned", "", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(data)
+	for _, want := range []string{`"status":"unavailable"`, `"introduced":[]`, `"resolved":[]`, `"unchanged":[]`, `"levels":{"before":{},"after":{}}`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("Unavailable JSON lacks %s: %s", want, got)
+		}
+	}
+	if strings.Contains(got, "null") {
+		t.Errorf("Unavailable JSON has a null: %s", got)
 	}
 }

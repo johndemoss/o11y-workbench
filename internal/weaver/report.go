@@ -40,6 +40,23 @@ type CheckResult struct {
 	Unchanged     []FindingGroup `json:"unchanged"`
 }
 
+// Unavailable is the result of a check that cannot run: not provisioned, or a
+// run the check does not cover. Its lists and maps are empty, not null, like
+// every other result.
+func Unavailable(signal, message, weaverVersion, registry string) *CheckResult {
+	return &CheckResult{
+		Status:        StatusUnavailable,
+		Message:       message,
+		Signal:        signal,
+		WeaverVersion: weaverVersion,
+		Registry:      registry,
+		Levels:        LevelCounts{Before: map[string]int{}, After: map[string]int{}},
+		Introduced:    []FindingGroup{},
+		Resolved:      []FindingGroup{},
+		Unchanged:     []FindingGroup{},
+	}
+}
+
 // Counts says how many entities each side held and how many were checked.
 // Entities are spans, log records or metrics.
 type Counts struct {

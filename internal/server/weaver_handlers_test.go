@@ -329,3 +329,62 @@ func waitProcessGone(t *testing.T, pid int) {
 func processExists(pid int) bool {
 	return syscall.Kill(pid, 0) == nil
 }
+
+// Execute infers the signal from a single-signal collector config when the
+// request omits it; the check must run on that same signal.
+func TestHandlePipelineWeaverCheck_ResolvesSignalLikeExecute(t *testing.T) {
+	cfg, dir := fakeWeaverConfig(t, "ok")
+	logData := json.RawMessage(`{"resourceLogs":[{"scopeLogs":[{"logRecords":[{"body":{"stringValue":"hello"}}]}]}]}`)
+	store := NewRunStore()
+	run := &Run{ID: fmt.Sprintf("run-%d", runIDCounter.Add(1)), Status: RunStatusCompleted, Output: "file", LogData: &logData}
+	store.Add(run)
+	srv := &Server{store: store, pipelineEnabled: true, weaver: weaver.NewChecker(cfg)}
+	const config = `receivers:
+  otlp:
+    protocols:
+      grpc:
+processors:
+  transform/logs:
+    log_statements:
+      - context: log
+        statements:
+          - set(attributes["env"], "prod")
+exporters:
+  debug:
+service:
+  pipelines:
+    logs:
+      receivers: [otlp]
+      processors: [transform/logs]
+      exporters: [debug]
+`
+	req := httptest.NewRequest(http.MethodPost, "/api/ottl/pipeline/weaver-check?run_id="+run.ID, strings.NewReader(config))
+	req.Header.Set("Content-Type", "application/x-yaml")
+	rr := httptest.NewRecorder()
+	srv.handlePipelineWeaverCheck(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status %d, body: %s", rr.Code, rr.Body.String())
+	}
+	var res weaver.CheckResult
+	if err := json.Unmarshal(rr.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	if res.Signal != "logs" || res.Status != weaver.StatusFindings || res.Checked.OutputTotal != 1 {
+		t.Errorf("result = %s %s %+v (%s)", res.Status, res.Signal, res.Checked, res.Message)
+	}
+	if names := exportFiles(dir); strings.Join(names, ",") != "logs-p1-01.json,logs-p2-01.json" {
+		t.Errorf("exports = %v, want log exports on both sides", names)
+	}
+}
+
+func exportFiles(dir string) []string {
+	entries, err := os.ReadDir(filepath.Join(dir, "exports"))
+	if err != nil {
+		return nil
+	}
+	names := make([]string, 0, len(entries))
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	return names
+}

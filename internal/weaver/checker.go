@@ -93,7 +93,7 @@ func (c *Checker) Check(ctx context.Context, signal string, input, output []byte
 		signal = "traces"
 	}
 	if !c.Provisioned() {
-		return &CheckResult{Status: StatusUnavailable, Message: c.reason, Signal: signal, WeaverVersion: c.version, Registry: c.Registry()}, nil
+		return Unavailable(signal, c.reason, c.version, c.Registry()), nil
 	}
 	select {
 	case c.slot <- struct{}{}:
@@ -295,8 +295,8 @@ type livePorts struct{ grpc, admin int }
 
 // runLiveCheck starts one Weaver process, pushes the payload over OTLP/gRPC,
 // reads the report and shuts the process down. The process is gone when this
-// returns, whatever happened.
-func (c *Checker) runLiveCheck(ctx context.Context, p signalPayload) (*report, error) {
+// returns, whatever happened, and every failure carries Weaver's last output.
+func (c *Checker) runLiveCheck(ctx context.Context, p signalPayload) (rep *report, retErr error) {
 	runCtx, cancelRun := context.WithCancel(ctx)
 	cmd := exec.CommandContext(runCtx, c.cfg.Bin, "registry", "live-check",
 		"-r", c.cfg.RegistryPath,
@@ -327,6 +327,10 @@ func (c *Checker) runLiveCheck(ctx context.Context, p signalPayload) (*report, e
 	defer func() {
 		cancelRun()
 		<-exited
+		if retErr != nil && !errors.Is(retErr, context.Canceled) {
+			// Whatever went wrong, Weaver's last words explain it best.
+			retErr = fmt.Errorf("%w%s", retErr, out.tailSuffix())
+		}
 	}()
 	summary := func() string { return exitSummary(waitErr) }
 
@@ -337,21 +341,24 @@ func (c *Checker) runLiveCheck(ctx context.Context, p signalPayload) (*report, e
 	select {
 	case ports = <-out.ports:
 	case <-exited:
-		return nil, fmt.Errorf("it exited before serving (%v)%s", summary(), out.tailSuffix())
+		return nil, fmt.Errorf("it exited before serving (%v)", summary())
 	case <-startupCtx.Done():
 		if ctx.Err() != nil {
-			return nil, ctx.Err()
+			return nil, c.totalErr(ctx, "starting")
 		}
-		return nil, &stepTimeout{fmt.Sprintf("it did not report its listeners within %s%s", c.cfg.StartupTimeout, out.tailSuffix())}
+		return nil, &stepTimeout{fmt.Sprintf("it did not report its listeners within %s", c.cfg.StartupTimeout)}
 	}
-	if err := c.waitHealthy(ctx, startupCtx, ports.admin, exited, summary, out); err != nil {
+	if err := c.waitHealthy(ctx, startupCtx, ports.admin, exited, summary); err != nil {
 		return nil, err
 	}
 
 	exportCtx, cancelExport := context.WithTimeout(ctx, c.cfg.ExportTimeout)
 	defer cancelExport()
 	if err := p.export(exportCtx, fmt.Sprintf("127.0.0.1:%d", ports.grpc)); err != nil {
-		if exportCtx.Err() != nil && ctx.Err() == nil {
+		if exportCtx.Err() != nil {
+			if ctx.Err() != nil {
+				return nil, c.totalErr(ctx, "receiving the export")
+			}
 			return nil, &stepTimeout{fmt.Sprintf("the export to Weaver did not finish within %s", c.cfg.ExportTimeout)}
 		}
 		return nil, err
@@ -362,13 +369,19 @@ func (c *Checker) runLiveCheck(ctx context.Context, p signalPayload) (*report, e
 	reportCtx, cancelReport := context.WithTimeout(ctx, c.cfg.ReportTimeout)
 	defer cancelReport()
 	if _, err := c.post(reportCtx, ports.admin, "stop"); err != nil {
-		if reportCtx.Err() != nil && ctx.Err() == nil {
+		if reportCtx.Err() != nil {
+			if ctx.Err() != nil {
+				return nil, c.totalErr(ctx, "producing its report")
+			}
 			return nil, &stepTimeout{fmt.Sprintf("it did not produce its report within %s", c.cfg.ReportTimeout)}
 		}
 		return nil, fmt.Errorf("stop weaver: %w", err)
 	}
 	data, err := c.getReport(reportCtx, ports.admin)
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil, c.totalErr(ctx, "serving its report")
+		}
 		return nil, err
 	}
 	// Weaver exits on its own terms after /shutdown; the deferred reap covers a
@@ -379,10 +392,19 @@ func (c *Checker) runLiveCheck(ctx context.Context, p signalPayload) (*report, e
 	return parseReport(data)
 }
 
+// totalErr explains a step cut off by the whole check's deadline rather than
+// its own; a cancelled caller keeps its error.
+func (c *Checker) totalErr(ctx context.Context, step string) error {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return &stepTimeout{fmt.Sprintf("the check did not finish within %s: weaver was still %s", c.cfg.TotalTimeout, step)}
+	}
+	return ctx.Err()
+}
+
 // waitHealthy polls GET /health until Weaver reports ready, the process exits
 // or the start-up deadline passes. parent tells a cancelled caller from a
 // start-up that ran out of time.
-func (c *Checker) waitHealthy(parent, startupCtx context.Context, admin int, exited <-chan struct{}, summary func() string, out *weaverOutput) error {
+func (c *Checker) waitHealthy(parent, startupCtx context.Context, admin int, exited <-chan struct{}, summary func() string) error {
 	url := fmt.Sprintf("http://127.0.0.1:%d/health", admin)
 	poll := time.NewTicker(c.cfg.HealthInterval)
 	defer poll.Stop()
@@ -393,11 +415,11 @@ func (c *Checker) waitHealthy(parent, startupCtx context.Context, admin int, exi
 		select {
 		case <-startupCtx.Done():
 			if parent.Err() != nil {
-				return parent.Err()
+				return c.totalErr(parent, "starting")
 			}
-			return &stepTimeout{fmt.Sprintf("it did not report ready within %s%s", c.cfg.StartupTimeout, out.tailSuffix())}
+			return &stepTimeout{fmt.Sprintf("it did not report ready within %s", c.cfg.StartupTimeout)}
 		case <-exited:
-			return fmt.Errorf("it exited before reporting ready (%v)%s", summary(), out.tailSuffix())
+			return fmt.Errorf("it exited before reporting ready (%v)", summary())
 		case <-poll.C:
 		}
 	}

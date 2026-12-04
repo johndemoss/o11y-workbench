@@ -321,6 +321,16 @@ test.describe('Check with Weaver', () => {
     await expect(app.locator('h3').filter({ hasText: 'Pipeline output' })).toHaveText('Pipeline output · 1 span')
   })
 
+  test('an empty 200 body reads as a failed check, not an empty card', async ({ mount, page }) => {
+    const app = await mountExecuted(mount, page, route => route.fulfill({ status: 200, body: '' }))
+    await app.getByRole('button', { name: 'Check with Weaver' }).click()
+    const card = app.locator('[data-od-id="weaver-check"]')
+    await expect(card.locator('h4')).toHaveText('Weaver check failed')
+    await expect(card.locator('.notice-text')).toHaveText('Weaver check returned no result')
+    await expect(app.locator('#final-panel .payload-code')).toContainText('"marker"')
+    await expect(app.locator('#freshness')).toHaveText('Executed · evidence current')
+  })
+
   test('says it is checking while the request is held, and disables the button', async ({ mount, page }) => {
     const responseReady = Promise.withResolvers<void>()
     const app = await mountExecuted(mount, page, async route => {

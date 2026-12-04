@@ -19,7 +19,7 @@ The workbench's own synthetic telemetry already trips Weaver on every span (`spa
 | `no_output` | The pipeline produced nothing to check (a filter removed every record). |
 | `unavailable` | Not provisioned, or the run is not eligible; the message says which. |
 | `timeout` | A deadline passed before a report was read. |
-| `error` | Weaver failed; the message carries its last output. The final output stays visible. |
+| `error` | Weaver failed. Both carry Weaver's last few kilobytes of output; the final output stays visible. |
 
 `partial` with `partial_reason` says when a check did not cover everything: the first 1,000 entities per side were checked, or the run's retained capture was truncated.
 
@@ -70,10 +70,10 @@ Both ports are ephemeral, so two workbench servers on one machine cannot collide
 | Start-up (process to ready `/health`) | 10 s | Weaver 0.28.0 is ready in about 0.2 s; resolving a registry from a cold cache is the rest of the budget. |
 | Export, per side | 20 s | Loopback gRPC; 200 spans export in about 1 ms. |
 | Stop and report, per side | 20 s | `POST /stop` has no server-side timeout, so the client's is the only bound; 200 spans with 1,800 advisories report in about 0.1 s. |
-| Total, both sides | 45 s | The sum plus the stop grace; the card shows "Checking with Weaver…" meanwhile. |
+| Total, both sides | 45 s | Tighter than the steps' sum, so a slow side cannot starve the other; a step cut off by it is reported as a timeout. The card shows "Checking with Weaver…" meanwhile. |
 | Sample, per side | 1,000 entities | 2,000 spans produce a 3.5 MB report; 1,000 keeps each report near 2 MB and a check near 2.5 s. Beyond it, `partial`. |
 | Report read | 32 MiB | The workbench's bound for large-but-finite payloads (`defaultMaxHTTPBodyBytes`). |
-| Stop grace | 2 s | After `POST /shutdown`, before SIGTERM, then SIGKILL; the same grace as the OTTL workers. |
+| Stop grace | 2 s | After the check ends, Weaver gets SIGTERM at once and SIGKILL 2 s later if it has not exited; the same grace as the OTTL workers. |
 
 ## Testing
 

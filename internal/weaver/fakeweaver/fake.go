@@ -6,7 +6,9 @@
 //
 // O11Y_FAKE_WEAVER selects the fake; O11Y_FAKE_WEAVER_MODE picks its behaviour:
 // ok (default), exit (fail before serving), noports (never announce its ports),
-// hang (never answer /stop) and bigreport (serve an oversized report).
+// hang (never answer /stop), hangexport (never answer an export), crashexport
+// (print an error and exit on the first export) and bigreport (serve an
+// oversized report).
 // O11Y_FAKE_WEAVER_DIR holds pid, received exports and the report to serve.
 package fakeweaver
 
@@ -87,7 +89,7 @@ func run() int {
 		return 2
 	}
 
-	record := &recorder{dir: dir, seq: seq}
+	record := &recorder{dir: dir, seq: seq, mode: mode, hang: make(chan struct{})}
 	grpcLis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "fake weaver: grpc listen:", err)
@@ -147,6 +149,7 @@ func run() int {
 		_, _ = w.Write([]byte(`{"state":"shutting_down"}`))
 		srv.Stop()
 		_ = adminLis.Close()
+		close(record.hang)
 		done <- struct{}{}
 	})
 	// Weaver prints its registry diagnostics on exit; the real output is about
@@ -196,9 +199,23 @@ func checkArgs(args []string) error {
 // recorder writes every export it receives, so a test can assert which
 // payload the checker sent.
 type recorder struct {
-	dir string
-	seq int // the n-th live-check process of the test
-	n   atomic.Int64
+	dir  string
+	seq  int // the n-th live-check process of the test
+	n    atomic.Int64
+	mode string
+	hang chan struct{}
+}
+
+// export blocks a crashing or hanging export the way a broken Weaver would.
+func (r *recorder) export(service string, msg proto.Message) {
+	if r.mode == "crashexport" && r.n.Load() == 0 {
+		fmt.Fprintf(os.Stderr, "fake weaver: %s export crashed on purpose\n", service)
+		os.Exit(3)
+	}
+	r.save(service, msg)
+	if r.mode == "hangexport" {
+		<-r.hang
+	}
 }
 
 func (r *recorder) save(service string, msg proto.Message) {
@@ -219,7 +236,7 @@ type traceService struct {
 }
 
 func (s *traceService) Export(_ context.Context, req *collectortracev1.ExportTraceServiceRequest) (*collectortracev1.ExportTraceServiceResponse, error) {
-	s.recorder.save("traces", req)
+	s.recorder.export("traces", req)
 	return &collectortracev1.ExportTraceServiceResponse{}, nil
 }
 
@@ -229,7 +246,7 @@ type logsService struct {
 }
 
 func (s *logsService) Export(_ context.Context, req *collectorlogsv1.ExportLogsServiceRequest) (*collectorlogsv1.ExportLogsServiceResponse, error) {
-	s.recorder.save("logs", req)
+	s.recorder.export("logs", req)
 	return &collectorlogsv1.ExportLogsServiceResponse{}, nil
 }
 
@@ -239,6 +256,6 @@ type metricsService struct {
 }
 
 func (s *metricsService) Export(_ context.Context, req *collectormetricsv1.ExportMetricsServiceRequest) (*collectormetricsv1.ExportMetricsServiceResponse, error) {
-	s.recorder.save("metrics", req)
+	s.recorder.export("metrics", req)
 	return &collectormetricsv1.ExportMetricsServiceResponse{}, nil
 }
