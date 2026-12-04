@@ -69,7 +69,7 @@
     if (!doc) {
       const res = await fetch(`/api/runs/${encodeURIComponent(id)}`)
       if (!res.ok) throw new Error(`Failed to load run details (HTTP ${res.status})`)
-      doc = await res.json()
+      doc = (await res.json()) as Record<string, unknown>
       runDocuments.set(id, doc)
     }
     return doc[payloadKey(sig)] ?? null

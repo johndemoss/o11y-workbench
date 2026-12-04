@@ -149,3 +149,54 @@ export interface CollectorVersionInfo {
   stable: string
   source: string
 }
+
+// ─── Weaver check (POST /api/ottl/pipeline/weaver-check) ────────
+// Mirrors the Go CheckResult; the struct's json tags are the source of truth.
+
+export type WeaverCheckStatus = 'findings' | 'no_findings' | 'no_output' | 'unavailable' | 'timeout' | 'error'
+
+export type WeaverLevel = 'violation' | 'improvement' | 'information'
+
+export interface WeaverFindingGroup {
+  kind: string
+  /** weaver advice id: missing_attribute, deprecated, type_mismatch, … */
+  id: string
+  level: WeaverLevel
+  /** attribute key or metric name */
+  key: string
+  /** the offending value, for enum advice */
+  value?: string
+  message: string
+  /** occurrences in the executed input and in the final output */
+  before: number
+  after: number
+}
+
+export interface WeaverChecked {
+  input_total: number
+  input_checked: number
+  output_total: number
+  output_checked: number
+}
+
+export interface WeaverLevelCounts {
+  before: Partial<Record<WeaverLevel, number>>
+  after: Partial<Record<WeaverLevel, number>>
+}
+
+export interface WeaverCheckResult {
+  status: WeaverCheckStatus
+  /** set for every state except findings */
+  message?: string
+  signal: SignalType
+  weaver_version?: string
+  registry?: string
+  duration_ms: number
+  checked: WeaverChecked
+  partial?: boolean
+  partial_reason?: string
+  levels: WeaverLevelCounts
+  introduced: WeaverFindingGroup[]
+  resolved: WeaverFindingGroup[]
+  unchanged: WeaverFindingGroup[]
+}

@@ -1,0 +1,21 @@
+{
+ "signal": "traces",
+ "weaver_version": "0.28.0",
+ "registry": "semconv 1.30.0",
+ "checked": {
+  "input_total": 3,
+  "input_checked": 0,
+  "output_total": 0,
+  "output_checked": 0
+ },
+ "levels": {
+  "before": {},
+  "after": {}
+ },
+ "introduced": [],
+ "resolved": [],
+ "unchanged": [],
+ "status": "no_output",
+ "message": "The pipeline produced no output to check.",
+ "duration_ms": 3
+}

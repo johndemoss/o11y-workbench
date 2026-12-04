@@ -1,0 +1,23 @@
+{
+ "checked": {
+  "input_checked": 3,
+  "input_total": 3,
+  "output_checked": 3,
+  "output_total": 3
+ },
+ "duration_ms": 11,
+ "introduced": [],
+ "levels": {
+  "before": {
+   "violation": 1
+  },
+  "after": {}
+ },
+ "registry": "semconv 1.30.0",
+ "resolved": [],
+ "signal": "traces",
+ "status": "no_findings",
+ "unchanged": [],
+ "weaver_version": "0.28.0",
+ "message": "Weaver reports no findings in the final output."
+}

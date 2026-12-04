@@ -1,0 +1,21 @@
+{
+ "signal": "traces",
+ "weaver_version": "0.28.0",
+ "registry": "semconv 1.30.0",
+ "checked": {
+  "input_total": 3,
+  "input_checked": 0,
+  "output_total": 0,
+  "output_checked": 0
+ },
+ "levels": {
+  "before": {},
+  "after": {}
+ },
+ "introduced": [],
+ "resolved": [],
+ "unchanged": [],
+ "status": "error",
+ "message": "Weaver failed while checking the final output: it exited before serving (exit status 2)\nWeaver's last output:\n\u26a0 The `deprecated` property in `code.function` is invalid.\nfake weaver: boom",
+ "duration_ms": 120
+}

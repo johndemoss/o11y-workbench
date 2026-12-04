@@ -33,6 +33,49 @@ const EXECUTE_RESPONSE = {
   final_data: { resourceSpans: [] },
 }
 
+const WEAVER_RESPONSE = {
+  status: 'findings',
+  signal: 'traces',
+  registry: 'semconv 1.30.0',
+  weaver_version: '0.28.0',
+  duration_ms: 11,
+  checked: { input_total: 8, input_checked: 8, output_total: 8, output_checked: 8 },
+  levels: { before: { violation: 1 }, after: { violation: 13, improvement: 7, information: 3 } },
+  introduced: [
+    {
+      kind: 'span attribute',
+      id: 'deprecated',
+      level: 'violation',
+      key: 'db.system',
+      message: "Attribute 'db.system' is deprecated; reason = 'uncategorized', note = 'Replaced by `db.system.name`.'.",
+      before: 0,
+      after: 3,
+    },
+    {
+      kind: 'span attribute',
+      id: 'undefined_enum_variant',
+      level: 'information',
+      key: 'http.request.method',
+      value: 'FETCH',
+      message: "Enum attribute 'http.request.method' has value 'FETCH' which is not documented.",
+      before: 0,
+      after: 1,
+    },
+  ],
+  resolved: [],
+  unchanged: [
+    {
+      kind: 'span attribute',
+      id: 'missing_attribute',
+      level: 'violation',
+      key: 'attr1',
+      message: "Attribute 'attr1' does not exist in the registry.",
+      before: 1,
+      after: 1,
+    },
+  ],
+}
+
 async function openPipelineBuilder(page: Page) {
   await page.goto('/')
   await page
@@ -137,5 +180,47 @@ test.describe('Pipeline Prototyper', () => {
     await page.getByRole('tab', { name: 'Final result' }).click()
     await expect(page.locator('.results-view')).toContainText('Pipeline output')
     await expect(page.locator('.results-view')).toContainText('8 spans')
+  })
+
+  test('Check the final result with Weaver', async ({ page }) => {
+    await page.route(/\/api\/runs/, async (route) => {
+      await route.fulfill({ body: JSON.stringify(TEST_RUNS) })
+    })
+    let executeBody = ''
+    await page.route(/\/api\/ottl\/pipeline\/execute/, async (route) => {
+      executeBody = route.request().postData() ?? ''
+      await route.fulfill({ body: JSON.stringify(EXECUTE_RESPONSE) })
+    })
+    let weaverBody = ''
+    await page.route(/\/api\/ottl\/pipeline\/weaver-check/, async (route) => {
+      weaverBody = route.request().postData() ?? ''
+      const url = new URL(route.request().url())
+      expect(url.searchParams.get('run_id')).toBe('run-1')
+      expect(url.searchParams.get('signal')).toBe('traces')
+      await route.fulfill({ body: JSON.stringify(WEAVER_RESPONSE) })
+    })
+
+    await openPipelineBuilder(page)
+    await addStages(page, 1)
+    await page.locator('.execute-btn').click()
+    await expect(page.locator('#execute-run option')).toHaveCount(1)
+    await page.locator('.execute-btn').click()
+    await page.getByRole('tab', { name: 'Final result' }).click()
+
+    const card = page.locator('[data-od-id="weaver-check"]')
+    await expect(card).toHaveCount(0)
+    await page.getByRole('button', { name: 'Check with Weaver' }).click()
+    await expect(card).toBeVisible()
+    await expect(card.locator('h4')).toHaveText(
+      'Pipeline introduced 2 kinds of findings, resolved 0, left 1 unchanged',
+    )
+    await expect(card.locator('summary')).toHaveText(['Introduced (2)', 'Resolved (0)', 'Unchanged (1)'])
+    await expect(card).toContainText('http.request.method = "FETCH"')
+    await expect(card).toContainText('Weaver checks attributes against the registry in v1 mode')
+    // The check re-sends the executed pipeline (never the payload); the payload stays under the card.
+    expect(executeBody).toContain('stages:')
+    expect(weaverBody).toBe(executeBody)
+    await expect(page.locator('#final-panel .payload-code')).toContainText('resourceSpans')
+    await expect(page.locator('#freshness')).toHaveText('Executed · evidence current')
   })
 })
