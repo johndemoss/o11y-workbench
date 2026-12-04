@@ -21,9 +21,8 @@
 
   let runs: Run[] = $state([])
   let selectedRunId: string = $state('')
-  let selectedRunPayload: unknown = $state(null)
-  let payloadIdentity: { id: string; signal: SignalType } | null = null
-  let payloadFetch: Promise<void> | null = null
+  // Run documents by id, fetched when Execute needs one; each signal's payload is read from it.
+  let runDocuments = new Map<string, Record<string, unknown>>()
   let selectionGeneration = 0
   let loading: boolean = $state(false)
   let error: string = $state('')
@@ -55,41 +54,26 @@
     }
   })
 
-  // Get-by-id once on select/signal change; cache payload for execute→originalData
+  // A selection change only records the choice. The run's payload is large and is fetched when
+  // Execute needs it (see loadPayload), never on mount or on a tab or signal switch.
   $effect(() => {
     const id = selectedRunId
     const sig = signal
     selectionGeneration++
-    selectedRunPayload = null
-    payloadIdentity = null
     onrunselect?.(id, null, sig)
-    if (!id) {
-      payloadFetch = null
-      return
-    }
-    let cancelled = false
-    const current = () => !cancelled && id === selectedRunId && sig === signal
-    const p = (async () => {
-      try {
-        const res = await fetch(`/api/runs/${encodeURIComponent(id)}`)
-        if (!current()) return
-        if (!res.ok) throw new Error(`Failed to load run details (HTTP ${res.status})`)
-        const data = await res.json()
-        if (!current()) return
-        selectedRunPayload = data[payloadKey(sig)] ?? null
-        payloadIdentity = { id, signal: sig }
-        onrunselect?.(id, selectedRunPayload, sig)
-      } catch (e) {
-        if (current()) {
-          selectedRunPayload = null
-          onrunselect?.(id, null, sig)
-          error = e instanceof Error ? e.message : 'Failed to load run details'
-        }
-      }
-    })()
-    payloadFetch = p
-    return () => { cancelled = true }
   })
+
+  /** The run's retained payload for one signal; the run itself is downloaded at most once. */
+  async function loadPayload(id: string, sig: SignalType): Promise<unknown> {
+    let doc = runDocuments.get(id)
+    if (!doc) {
+      const res = await fetch(`/api/runs/${encodeURIComponent(id)}`)
+      if (!res.ok) throw new Error(`Failed to load run details (HTTP ${res.status})`)
+      doc = await res.json()
+      runDocuments.set(id, doc)
+    }
+    return doc[payloadKey(sig)] ?? null
+  }
 
   async function refreshRuns(): Promise<void> {
     try {
@@ -99,6 +83,7 @@
       const newRuns: Run[] = Array.isArray(data) ? data : (data.runs || [])
       const prevId = selectedRunId
       runs = newRuns
+      runDocuments.clear()
       if (prevId && newRuns.some(r => r.id === prevId)) {
         selectedRunId = prevId
       } else if (newRuns.length > 0) {
@@ -120,9 +105,16 @@
     const generation = selectionGeneration
     const current = () => generation === selectionGeneration && id === selectedRunId && sig === signal
     try {
-      if (payloadFetch) await payloadFetch
+      // The original payload is fetched here, once per run; a failed fetch shows the error and
+      // executes without a baseline, as before.
+      let original: unknown = null
+      try {
+        original = await loadPayload(id, sig)
+      } catch (e) {
+        if (current()) error = e instanceof Error ? e.message : 'Failed to load run details'
+      }
       if (!current()) return
-      const baseline = payloadIdentity?.id === id && payloadIdentity.signal === sig ? selectedRunPayload : null
+      onrunselect?.(id, original, sig)
       const res = await fetch(
         withCollectorVersion(
           `/api/ottl/pipeline/execute?run_id=${encodeURIComponent(id)}&signal=${encodeURIComponent(sig)}`,
@@ -137,9 +129,9 @@
       const data = await res.json()
       if (!current()) return
       if (!res.ok) {
-        onresult?.(null, data.error || 'Execution failed', id, baseline, yaml, sig)
+        onresult?.(null, data.error || 'Execution failed', id, original, yaml, sig)
       } else {
-        onresult?.(data as PipelineResult, undefined, id, baseline, yaml, sig)
+        onresult?.(data as PipelineResult, undefined, id, original, yaml, sig)
       }
     } catch (e: unknown) {
       if (current()) onresult?.(null, e instanceof Error ? e.message : 'Network error', id, null, yaml, sig)
@@ -246,8 +238,9 @@
 
   .pill-toggle button.active,
   .pill-toggle button[aria-checked='true'] {
-    background: var(--action-bg);
-    color: var(--action-fg);
+    background: var(--selection-bg);
+    color: var(--selection-fg);
+    box-shadow: inset 0 0 0 1px var(--selection-fg);
   }
 
   .pill-toggle button:disabled {
@@ -257,29 +250,29 @@
 
   .run-controls {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 36px;
+    grid-template-columns: minmax(0, 1fr) 44px;
     gap: 6px;
     align-items: center;
   }
 
   select {
     width: 100%;
-    min-height: 36px;
+    min-height: 44px;
     padding: 4px 8px;
     border: 1px solid var(--color-border, #334155);
-    border-radius: var(--radius-sm, 4px);
+    border-radius: var(--radius-md, 6px);
     background: var(--color-bg, transparent);
     color: var(--color-text, inherit);
     font-size: 12px;
   }
 
   .ghost-icon {
-    width: 36px;
-    height: 36px;
-    min-height: 36px;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
     padding: 0;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm, 4px);
+    border-radius: var(--radius-md, 6px);
     background: var(--color-bg);
     color: var(--color-text-secondary);
     cursor: pointer;
@@ -295,12 +288,12 @@
     justify-content: center;
     gap: 0.4rem;
     width: 100%;
-    min-height: 36px;
+    min-height: 44px;
     padding: 6px 12px;
     background: var(--action-bg, var(--color-primary, #3b82f6));
     color: var(--action-fg, var(--color-text, #f1f5f9));
     border: none;
-    border-radius: var(--radius-sm, 4px);
+    border-radius: var(--radius-md, 6px);
     font-size: 13px;
     cursor: pointer;
     white-space: nowrap;

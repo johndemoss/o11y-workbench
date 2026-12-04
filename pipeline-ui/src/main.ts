@@ -1,4 +1,6 @@
 import './app.css'
+import '../../internal/server/web/assets/workbench-shell.css'
+import '../../internal/server/web/assets/workbench-shell.js'
 import App from './App.svelte'
 import { mount } from 'svelte'
 

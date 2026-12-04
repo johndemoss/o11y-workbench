@@ -138,8 +138,8 @@
   })
 </script>
 
-{#if open}
   <aside
+    hidden={!open}
     class="editor-panel panel yaml"
     class:resizing={isResizing}
     style="width: {editorWidth}px"
@@ -156,10 +156,10 @@
             class:editing={syncStatus === 'editing'}
             class:syncing={syncStatus === 'syncing'}
           ></span>
+          <span>{syncError ? 'Draft rejected' : syncStatus === 'synced' ? 'YAML synced' : syncStatus === 'syncing' ? 'Syncing…' : 'Checking draft…'}</span>
           {#if syncStatus === 'editing'}
             <button type="button" class="resync-btn" onclick={resyncFromGraph}>Resync</button>
           {/if}
-          {#if syncError}<span role="alert">{syncError}</span>{/if}
         </div>
         <button
           type="button"
@@ -173,19 +173,22 @@
         >‹</button>
       </div>
     </div>
+    {#if syncError}<div class="draft-error" role="alert">{syncError}</div>{/if}
     <div class="editor-content">
+      {#if open}
       <CodeMirrorEditor
         bind:this={editorRef}
         value={yamlContent}
         onchange={handleEditorChange}
       />
+      {/if}
     </div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="resize-handle" onmousedown={startResize} title="Drag to resize"></div>
   </aside>
-{/if}
 
 <style>
+  .editor-panel[hidden] { display: none; }
   .editor-panel {
     position: relative;
     display: flex;
@@ -289,6 +292,7 @@
     background: var(--color-border);
   }
 
+  .draft-error { max-height: 3em; overflow: auto; overflow-wrap: anywhere; font-size: 12px; padding-inline: 12px; color: var(--color-error-text); background: var(--color-error-bg); }
   .editor-content {
     flex: 1;
     overflow: hidden;

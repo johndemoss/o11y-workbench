@@ -244,16 +244,12 @@ service:
 
   .import-btn {
     padding: var(--space-sm, 0.5rem) var(--space-md, 1rem);
-    background: var(--color-primary, #3b82f6);
-    color: var(--color-text, #f1f5f9);
+    background: var(--action-bg);
+    color: var(--action-fg);
     border: none;
     border-radius: var(--radius-md, 6px);
     font-size: 0.875rem;
     cursor: pointer;
-  }
-
-  .import-btn:hover:not(:disabled) {
-    background: var(--color-primary-hover, #2563eb);
   }
 
   .import-btn:disabled {

@@ -42,7 +42,7 @@
   style="border-top-color: {border}"
   aria-pressed={selected}
 >
-  <Handle type="target" position={Position.Left} style="top: 40px" />
+  <Handle type="target" position={Position.Left} style="top: 50%" />
 
   <div class="card-actions nodrag" aria-label="Stage actions">
     <button
@@ -67,11 +67,11 @@
     >×</button>
   </div>
 
-  <small class="kind">{indexLabel} · {data.stage.type}</small>
   <strong class="node-name">{displayName}</strong>
+  <small class="kind">{indexLabel} · {data.stage.type}</small>
   <small class="meta">{contextLabel} · {data.stage.error_mode ?? 'default'}</small>
 
-  <Handle type="source" position={Position.Right} style="top: 40px" />
+  <Handle type="source" position={Position.Right} style="top: 50%" />
 </div>
 
 <style>
@@ -81,12 +81,11 @@
     justify-content: flex-start;
     gap: 0;
     width: 164px;
-    min-height: 80px;
-    height: 80px;
-    padding: 10px 12px;
-    border-radius: 8px;
+    height: 54px;
+    padding: 2px 8px;
+    border-radius: 4px;
     border: 1px solid var(--color-border);
-    border-top-width: 3px;
+    border-top-width: 1px;
     background: var(--color-surface);
     position: relative;
     box-shadow: var(--shadow-sm);
@@ -119,7 +118,7 @@
   .node-name {
     font: 12px/1.4 var(--font-mono);
     display: block;
-    margin: 4px 0;
+    margin: 0;
     overflow-wrap: anywhere;
     color: var(--color-text);
     font-weight: 600;
@@ -128,8 +127,8 @@
   .card-actions {
     position: absolute;
     z-index: 2;
-    top: 6px;
-    right: 6px;
+    bottom: 100%;
+    right: 0;
     display: inline-flex;
     align-items: center;
     gap: 2px;
@@ -138,6 +137,7 @@
     background: color-mix(in oklab, var(--color-surface) 88%, transparent);
     border: 1px solid transparent;
     opacity: 0;
+    pointer-events: none;
     transition: opacity var(--transition-fast, 120ms ease), border-color var(--transition-fast, 120ms ease);
   }
 
@@ -146,6 +146,7 @@
   .node-card[aria-pressed='true'] .card-actions,
   .card-actions:focus-within {
     opacity: 1;
+    pointer-events: auto;
     border-color: var(--color-border);
   }
 

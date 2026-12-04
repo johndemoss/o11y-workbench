@@ -5,14 +5,10 @@
   import { dump } from 'js-yaml'
 
   let {
-    onImport,
-    onExport,
     onSnippetView,
     onAddStage,
     targetSignal = $bindable('traces' as SignalType),
   }: {
-    onImport?: () => void
-    onExport?: () => void
     onSnippetView?: (snippet: SnippetTemplate) => void
     onAddStage?: (opts: {
       type: StageType
@@ -22,6 +18,7 @@
     targetSignal?: SignalType
   } = $props()
 
+  let favoritesOpen = $state(false)
   let searchQuery = $state('')
   let typeFilter = $state<'all' | 'transform' | 'filter'>('all')
   let sortOrder = $state<'az' | 'za'>('az')
@@ -101,13 +98,10 @@
   }
 </script>
 
-<aside class="palette" data-od-id="stage-palette">
+<aside class="palette" class:favorites-open={favoritesOpen} data-od-id="stage-palette">
   <div class="palette-heading">
-    <h3 data-od-id="palette-heading">Library</h3>
-    <div class="heading-actions">
-      <button type="button" class="ghost-link" onclick={() => onImport?.()}>Import</button>
-      <button type="button" class="ghost-link" onclick={() => onExport?.()}>Export</button>
-    </div>
+    <span class="eyebrow">Stage library</span>
+    <h3 data-od-id="palette-heading">Add a processor</h3>
   </div>
 
   <div class="lane-target">
@@ -132,7 +126,6 @@
     </div>
   </div>
 
-  <div class="section-label">Blank</div>
   <div id="stage-palette" class="blank-stages">
     {#each blankStages as st}
       <button
@@ -148,12 +141,13 @@
   </div>
 
   <section class="library-entries" data-od-id="library-entries">
-    <div class="library-heading">
-      <label for="snippet-search">Favorites</label>
+    <button type="button" class="library-heading" aria-expanded={favoritesOpen} onclick={() => favoritesOpen = !favoritesOpen}>
+      <span>Favorites {favoritesOpen ? '▴' : '▾'}</span>
       <span class="library-count" id="library-count" role="status" aria-live="polite">
         {libraryEntries.length}
       </span>
-    </div>
+    </button>
+    {#if favoritesOpen}
     <label class="sr-only" for="snippet-search">Search library</label>
     <input
       id="snippet-search"
@@ -205,13 +199,22 @@
         </div>
       {/each}
     </div>
+    {:else}
+      <div class="featured">
+        {#each SNIPPETS.slice(0, 3) as snippet}
+          <button type="button" draggable={!!getSnippetForSignal(snippet, targetSignal)} ondragstart={(e) => onDragStartSnippet(e, snippet)} onclick={() => onSnippetView?.(snippet)}>
+            <strong>{snippet.name}</strong><small>{snippet.type} · preview / add</small>
+          </button>
+        {/each}
+      </div>
+    {/if}
   </section>
 </aside>
 
 <style>
   .palette {
     width: 220px;
-    padding: 12px 10px;
+    padding: 16px 14px;
     background: var(--color-surface-2, #162032);
     border-right: 1px solid var(--color-border);
     display: flex;
@@ -222,36 +225,20 @@
     overflow: auto;
   }
 
-  .palette-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
+  .featured button { display: block; width: 100%; text-align: left; padding: 10px 0; border: 0; border-bottom: 1px solid var(--color-border); border-radius: 0; background: transparent; font-size: 12px; }
+  .featured small { display: block; color: var(--color-text-secondary); }
+  .palette-heading { order: -3; }
+  .blank-stages { order: -2; }
+  .eyebrow { font: 600 11px var(--font-mono); color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: .09em; }
+  /* The lane picker sits between the blank stages and the favorites it applies to, whatever the
+     library's state, so it does not move when Favorites opens. */
+  .lane-target { order: -1; }
 
   .palette-heading h3 {
     margin: 0;
     font-size: 14px;
   }
 
-  .heading-actions {
-    display: inline-flex;
-    gap: 4px;
-  }
-
-  .ghost-link {
-    min-height: 28px;
-    padding: 2px 8px;
-    border: 0;
-    background: transparent;
-    color: var(--color-text-secondary);
-    font-size: 11px;
-  }
-
-  .ghost-link:hover {
-    color: var(--color-text);
-    background: var(--color-surface-hover);
-  }
 
   .lane-target {
     display: grid;
@@ -261,7 +248,6 @@
   }
 
   .lane-label,
-  .section-label,
   label {
     font-size: 11px;
     font-weight: 500;
@@ -292,8 +278,9 @@
 
   .pill-toggle button.active,
   .pill-toggle button[aria-checked='true'] {
-    background: var(--action-bg);
-    color: var(--action-fg);
+    background: var(--selection-bg);
+    color: var(--selection-fg);
+    box-shadow: inset 0 0 0 1px var(--selection-fg);
   }
 
   .blank-stages {
@@ -322,6 +309,7 @@
   }
 
   .library-entries {
+    flex: none;
     border-top: 1px solid var(--color-border);
     margin-top: 4px;
     padding-top: 10px;
@@ -338,7 +326,7 @@
     gap: 8px;
   }
 
-  .library-heading label {
+  .library-heading span {
     font-size: 12px;
     font-weight: 600;
     color: var(--color-text);
@@ -441,6 +429,8 @@
 
   @media (max-width: 960px) {
     .palette { width: 100%; }
+    .featured { display: none; }
+    .palette.favorites-open { max-height: 240px; }
     .library-cards {
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
     }

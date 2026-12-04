@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>o11y workbench · Design system</title>
+  <link rel="stylesheet" href="tokens.css">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--wb-canvas);
+      color: var(--wb-text);
+      font: var(--wb-type-body)/var(--wb-leading-body) var(--wb-font-ui);
+    }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2, h3 { line-height: var(--wb-leading-heading); }
+    h1 { font-size: var(--wb-type-title); letter-spacing: -.035em; }
+    h2 { font-size: var(--wb-type-heading); }
+    h3 { font-size: var(--wb-type-body); }
+    code, .wordmark { font-family: var(--wb-font-code); font-variant-numeric: tabular-nums; }
+    .shell { width: min(100% - 2 * var(--wb-space-6), 72rem); margin-inline: auto; }
+    .bar, .context, .actions, .label-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--wb-space-3);
+    }
+    header { border-bottom: 1px solid var(--wb-divider); }
+    .bar { justify-content: space-between; padding-block: var(--wb-space-3); }
+    .wordmark { font-weight: 750; }
+    .wordmark span { color: var(--wb-wordmark); }
+    .label, .hint { color: var(--wb-muted); font-size: var(--wb-type-label); }
+    .label { font-weight: 700; }
+    main { padding-block: var(--wb-space-8); }
+    .intro { margin-block-end: var(--wb-space-6); }
+    .intro p { margin-block-start: var(--wb-space-2); }
+    .panel {
+      min-width: 0;
+      background: var(--wb-surface);
+      border: 1px solid var(--wb-divider);
+      border-radius: var(--wb-radius-panel);
+      overflow: hidden;
+    }
+    .context { background: var(--wb-panel); padding: var(--wb-space-3) var(--wb-space-4); }
+    .context .status { margin-inline-start: auto; }
+    .section { padding: var(--wb-space-4); }
+    .section > * + * { margin-block-start: var(--wb-space-3); }
+    .steps, .two-up { display: grid; gap: var(--wb-space-3); }
+    .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; padding: 0; }
+    .steps li { padding: var(--wb-space-3); border: 1px solid var(--wb-divider); border-radius: var(--wb-radius-control); }
+    .steps .selected { border-color: var(--wb-focus); background: var(--wb-selection-fill); color: var(--wb-selection-text); }
+    .steps code { display: block; overflow-wrap: anywhere; }
+    .steps small { display: block; }
+    .answer { padding: var(--wb-space-3); border-inline-start: 3px solid var(--wb-focus); }
+    .answer p { margin-block-start: var(--wb-space-1); }
+    .chip {
+      display: inline-block;
+      padding: var(--wb-space-1) var(--wb-space-2);
+      font-size: var(--wb-type-label);
+      font-weight: 700;
+      border-radius: var(--wb-radius-control);
+    }
+    .traces { background: var(--wb-traces-fill); color: var(--wb-traces-text); }
+    .logs { background: var(--wb-logs-fill); color: var(--wb-logs-text); }
+    .metrics { background: var(--wb-metrics-fill); color: var(--wb-metrics-text); }
+    .current { background: var(--wb-current-fill); color: var(--wb-current-text); }
+    .stale { background: var(--wb-stale-fill); color: var(--wb-stale-text); }
+    .removed { background: var(--wb-removed-fill); color: var(--wb-removed-text); }
+    .error { background: var(--wb-error-fill); color: var(--wb-error-text); }
+    .two-up { grid-template-columns: 1fr 1fr; margin-block-start: var(--wb-space-4); }
+    select, button, summary {
+      min-height: var(--wb-target-min);
+      font: inherit;
+      color: var(--wb-text);
+      cursor: pointer;
+    }
+    select, button {
+      padding: var(--wb-space-2) var(--wb-space-3);
+      border: 1px solid var(--wb-control-border);
+      border-radius: var(--wb-radius-control);
+      background: var(--wb-surface);
+    }
+    button:hover, select:hover { background: var(--wb-panel); }
+    button.primary { background: var(--wb-action-fill); color: var(--wb-action-text); border-color: var(--wb-action-fill); }
+    button.primary:hover { background: var(--wb-action-hover); border-color: var(--wb-action-hover); }
+    :focus-visible { outline: 2px solid var(--wb-focus); outline-offset: 3px; }
+    summary { padding: var(--wb-space-3) var(--wb-space-2); color: var(--wb-text); }
+    @media (max-width: 42rem) {
+      .two-up, .steps { grid-template-columns: 1fr; }
+      .context .status { margin-inline-start: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="bar shell">
+      <span class="wordmark"><span>o11y</span> workbench</span>
+      <label class="label-row label" for="theme">Theme
+        <select id="theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Tokyo Night</option>
+        </select>
+      </label>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="intro">
+      <h1>Workbench design system</h1>
+      <p class="hint">Component specimen · sample data only · no connection to the application</p>
+    </div>
+
+    <section class="panel" aria-labelledby="evidence">
+      <div class="context">
+        <strong>run-1 · Microservice</strong>
+        <span class="chip traces">Traces</span>
+        <span class="hint">50 retained spans · Collector 0.165.0</span>
+        <span class="chip current status">Evidence current</span>
+      </div>
+      <div class="section">
+        <h2 id="evidence">Stage evidence</h2>
+        <ol class="steps">
+          <li><span class="label">Input</span><code>run-1</code><small>50 spans</small></li>
+          <li class="selected" aria-current="step"><strong>01 · Transform</strong><code>add_env</code><small>50 modified</small></li>
+          <li><span class="label">Output</span><code>Final payload</code><small>50 spans</small></li>
+        </ol>
+        <div class="answer">
+          <h3>50 of 50 spans modified</h3>
+          <p class="hint"><code>attributes.env</code>: not set → <code>staging</code></p>
+        </div>
+        <details>
+          <summary>Inspect the example change</summary>
+          <p class="hint">Stage 01 added <code>attributes.env = "staging"</code>. No spans were added or removed.</p>
+        </details>
+      </div>
+    </section>
+
+    <div class="two-up">
+      <section class="panel section" aria-labelledby="signals">
+        <h2 id="signals">Signals and states</h2>
+        <div class="label-row">
+          <span class="chip traces">Traces</span><span class="chip logs">Logs</span><span class="chip metrics">Metrics</span>
+        </div>
+        <div class="label-row">
+          <span class="chip current">Current</span><span class="chip stale">Out of date</span><span class="chip removed">Removed</span><span class="chip error">Execution failed</span>
+        </div>
+        <p class="hint">Signal labels describe the input. State labels describe evidence or execution.</p>
+      </section>
+      <section class="panel section" aria-labelledby="controls">
+        <h2 id="controls">Actions and focus</h2>
+        <div class="actions">
+          <button type="button" class="primary">Execute</button>
+          <button type="button">Check with Collector</button>
+        </div>
+        <p class="hint">Example buttons only. Use Tab to see the focus ring.</p>
+      </section>
+    </div>
+  </main>
+  <script>
+    const theme = document.getElementById('theme');
+    theme.addEventListener('change', () => {
+      if (theme.value === 'system') delete document.documentElement.dataset.theme;
+      else document.documentElement.dataset.theme = theme.value;
+    });
+  </script>
+</body>
+</html>

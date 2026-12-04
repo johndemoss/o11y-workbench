@@ -12,6 +12,7 @@
     result,
     error,
     originalData,
+    executedRunId = null,
     stale = false,
     signal = 'traces',
     selectedStageId = null,
@@ -20,6 +21,7 @@
     result: PipelineResult | null
     error?: string
     originalData?: unknown
+    executedRunId?: string | null
     stale?: boolean
     signal?: SignalType
     selectedStageId?: string | null
@@ -173,8 +175,9 @@
     return result?.stages[index]?.intermediate_data
   }
 
+  let unit = $derived(signal === 'traces' ? 'spans' : signal === 'logs' ? 'log records' : 'metric data points')
   let selectedStage = $derived(result?.stages[selectedIndex] ?? null)
-  let selectedDiff = $derived(
+  let selectedDiff = $derived.by((): StageDiff | undefined =>
     selectedStage &&
       diffIdentity?.result === result &&
       diffIdentity.input === originalData &&
@@ -223,6 +226,7 @@
     else return
     e.preventDefault()
     setResultView(keys[idx])
+    document.getElementById(`view-${keys[idx]}`)?.focus()
   }
 
   function downloadJSON(data: unknown, filename: string) {
@@ -246,10 +250,18 @@
 
 <div class="results-view" data-od-id="stage-results">
   <div class="result-top">
-    <h3>Results explorer</h3>
+    <div>
+      {#if result && !error}
+        <p class="input-context">Executed input · <code>{executedRunId ?? 'Run unavailable'}</code> · {signal}</p>
+        <h3>Pipeline output · {result.final_span_count} {result.final_span_count === 1 ? unit.slice(0, -1) : unit}</h3>
+      {:else}
+        <h3>Pipeline results</h3>
+      {/if}
+    </div>
     <span
       class="badge"
-      class:warn={stale || !!error}
+      class:warn={stale && !error}
+      class:err={!!error}
       class:ok={!!result && !stale && !error}
       id="freshness"
       role="status"
@@ -260,7 +272,7 @@
       {:else if !result}
         No execution evidence
       {:else if stale}
-        Draft changed · results out of date
+        Input or configuration changed · results out of date
       {:else}
         Executed · evidence current
       {/if}
@@ -274,7 +286,7 @@
   {:else}
     {#if stale}
       <div class="status warn" role="status">
-        Configuration edits do not produce new runtime results. Re-execute to refresh evidence.
+        These results still show the previous execution. Re-execute to refresh evidence.
       </div>
     {/if}
 
@@ -338,13 +350,18 @@
         {#if !selectedStage}
           <p class="unavailable">No stage selected.</p>
         {:else}
-          <p class="record-label">
-            Stage {selectedStage.stage_index} · {selectedStage.stage_id} ·
-            {formatDuration(selectedStage.duration_ns)} ·
-            {selectedStage.input_span_count} → {selectedStage.output_span_count} {signal === 'traces' ? 'spans' : signal === 'logs' ? 'log records' : 'metric data points'}
-          </p>
           <div class="comparison-bar">
-            <h3>{selectedStage.stage_id}</h3>
+            <div>
+              {#if selectedDiff}
+                <h3 class="outcome">
+                  {#if signal === 'metrics'}Metric series · {/if}
+                  <span class:changed={selectedDiff.modified.length > 0}>{selectedDiff.modified.length} modified</span> ·
+                  <span class:changed={selectedDiff.added.length > 0}>{selectedDiff.added.length} added</span> ·
+                  <span class:removed={selectedDiff.removed.length > 0}>{selectedDiff.removed.length} removed</span>
+                </h3>
+              {/if}
+              <p class="stage-flow">Stage {selectedIndex + 1} · {selectedStage.input_span_count} → {selectedStage.output_span_count} {unit} · {formatDuration(selectedStage.duration_ns)}</p>
+            </div>
             <div class="mode" aria-label="Comparison view">
               <button
                 type="button"
@@ -394,7 +411,7 @@
             {/key}
             {/key}
             {/key}
-          {:else}
+          {:else if !loadingDiff && !diffError}
             <div class="unavailable" role="status">
               Per-record change evidence is unavailable for this stage.
             </div>
@@ -454,7 +471,7 @@
           </div>
         {:else}
           <p class="record-label">
-            Pipeline output · {result.final_span_count} {signal === 'traces' ? 'spans' : signal === 'logs' ? 'log records' : 'metric data points'} · {result.stages.length} stages
+            Pipeline output · {result.final_span_count} {unit} · {result.stages.length} stages
           </p>
           <pre class="code payload-code">{@html highlightJSON(formatJSON(result.final_data))}</pre>
         {/if}
@@ -465,8 +482,36 @@
 
 <style>
   .results-view {
+    /* Keep the design reference palette inside the evidence surface. */
+    color-scheme: var(--shell-scheme, light dark);
+    --color-bg: light-dark(#f2f5fb, #1a1b26);
+    --color-surface: light-dark(#ffffff, #202332);
+    --color-surface-hover: light-dark(#eaf0fa, #24283b);
+    --color-text: light-dark(#182338, #e1e7fc);
+    --color-text-secondary: light-dark(#4c5d78, #a9b6d7);
+    --color-border: light-dark(#cbd6e7, #414866);
+    --control-border: light-dark(#7688a6, #7885a9);
+    --focus: light-dark(#2057c5, #9ebaff);
+    --color-info-bg: light-dark(#dfebff, #354775);
+    --color-info-text: light-dark(#1b3e88, #e3ecff);
+    --color-success-bg: light-dark(#e2f3e9, #253c35);
+    --color-success-text: light-dark(#225638, #a9e7c4);
+    --color-warning-bg: light-dark(#fff0cc, #493b25);
+    --color-warning-text: light-dark(#694900, #f1cf82);
+    --color-error-bg: light-dark(#f9e6ec, #472e42);
+    --color-error-text: light-dark(#8a284b, #ffc0d7);
+    --removed-bg: light-dark(#f8e5da, #473038);
+    --removed-text: light-dark(#8d391d, #ffb18b);
+    --font-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
     font-family: var(--font-family);
-    font-size: 13px;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    padding: clamp(0.75rem, 2vw, 1.5rem);
     min-width: 0;
   }
   .result-top {
@@ -478,8 +523,10 @@
   }
   .result-top h3 {
     margin: 0;
-    font-size: 14px;
+    font-size: 1.25rem;
   }
+  .input-context, .stage-flow { color: var(--color-text-secondary); font-size: 0.8125rem; margin: 0 0 0.25rem; }
+  .input-context code { color: var(--color-text); }
   .badge {
     display: inline-flex;
     align-items: center;
@@ -493,6 +540,7 @@
     background: var(--color-warning-bg);
     color: var(--color-warning-text);
   }
+  .badge.err { background: var(--color-error-bg); color: var(--color-error-text); }
   .badge.ok {
     background: var(--color-success-bg);
     color: var(--color-success-text);
@@ -550,7 +598,8 @@
   .mode button {
     font-size: 12px;
     min-height: 44px;
-    background: var(--color-bg);
+    background: var(--color-surface);
+    border-color: var(--control-border);
   }
   .stage-tabs button[aria-pressed='true'],
   .mode button[aria-pressed='true'] {
@@ -558,9 +607,8 @@
     background: var(--color-surface-hover);
   }
   .mode button[aria-pressed='true'] {
-    background: var(--action-bg);
-    border-color: var(--action-bg);
-    color: var(--action-fg);
+    background: var(--color-info-bg);
+    color: var(--color-info-text);
   }
   .result-views button {
     background: transparent;
@@ -583,9 +631,12 @@
     flex-wrap: wrap;
   }
   .comparison-bar h3 {
-    font: 13px var(--font-mono);
+    font-size: 1.25rem;
     margin: 0;
   }
+  .comparison-bar .outcome { color: var(--color-text-secondary); font-size: 1rem; font-weight: 400; margin-bottom: 0.25rem; }
+  .outcome .changed, .outcome .removed { font-size: 1.25rem; font-weight: 650; color: var(--color-text); }
+  .outcome .removed { color: var(--removed-text); }
   .scope-control label { margin: 0; }
   .scope-control select { width: auto; max-width: 100%; min-height: 44px; }
   .record-label {
@@ -595,9 +646,10 @@
   }
   .compare {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
+  .compare > div { min-width: 0; }
   .compare h4 {
     font-size: 12px;
     font-weight: 500;
@@ -626,10 +678,16 @@
     color: var(--color-text-secondary);
     user-select: none;
   }
-  .diff-added { background: color-mix(in oklab, var(--color-success) 12%, transparent); }
-  .diff-removed { background: color-mix(in oklab, var(--color-error) 12%, transparent); }
+  .diff-added { background: var(--color-success-bg); }
+  .diff-removed { background: var(--removed-bg); }
   .diff-added .diff-prefix { color: var(--color-success-text); }
-  .diff-removed .diff-prefix { color: var(--color-error-text); }
+  .diff-removed .diff-prefix { color: var(--removed-text); }
+  /* highlightJSON supplies the spans; keep syntax colors local to result code. */
+  .code :global(.json-key) { color: var(--color-info-text); }
+  .code :global(.json-string) { color: var(--color-success-text); }
+  .code :global(.json-number) { color: var(--removed-text); }
+  .code :global(.json-bool) { color: var(--color-warning-text); }
+  .code :global(.json-null) { color: var(--color-text-secondary); }
   .diff-text { white-space: pre; }
   .provenance {
     margin-top: 16px;
@@ -646,6 +704,6 @@
     font-size: 12px;
   }
   @media (max-width: 960px) {
-    .compare { grid-template-columns: 1fr; }
+    .compare { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

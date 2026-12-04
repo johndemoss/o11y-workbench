@@ -15,6 +15,7 @@
   import { withCollectorVersion } from './lib/collector-version'
   import { defaultPipeline, normalizePipelines } from './lib/pipeline-defaults'
   import { dump } from 'js-yaml'
+  import { tick } from 'svelte'
 
   let pipelinesBySignal: PipelinesBySignal = $state({
     traces: defaultPipeline(),
@@ -51,11 +52,12 @@
   /** Modal editor for Quick/Pipeline tabs only — Graph uses persistent StageInspector. */
   let editingStage: { stage: Stage; processor: ProcessorConfig; signal: SignalType } | null = $state(null)
   let selectedNodeId: string | null = $state(null)
-  let yamlOpen = $state(true)
+  let yamlOpen = $state(false)
   let panelHeight = $state(320)
-  let isCollapsed = $state(false)
+  let isCollapsed = $state(true)
   let savedHeight = $state(300)
   let resultsDialog: HTMLDialogElement | undefined = $state()
+  let fillViewportButton: HTMLButtonElement | undefined = $state()
   let viewportOpen = $state(false)
   /** YAML fingerprint captured at last successful execute — config edits mark results stale. */
   let executedYaml = $state<string | null>(null)
@@ -103,8 +105,10 @@
     else viewportOpen = false
   }
 
-  function onResultsDialogClose() {
+  async function onResultsDialogClose() {
     viewportOpen = false
+    await tick()
+    fillViewportButton?.focus()
   }
 
   $effect(() => {
@@ -418,7 +422,8 @@
     <QuickTab ondraft={(yaml) => quickYaml = yaml} onrunselect={(id, payload, signal) => handleRunSelect('quick', id, payload, signal)} onresult={(r, e, id, payload, yaml, signal) => handleExecuteResult(r, e, id, payload, yaml, signal, 'quick')} />
   {:else if activeTab === 'graph'}
     <div class="graph-shell">
-      <div class="layout" class:yaml-closed={!yamlOpen} id="layout">
+      <header class="author-heading"><span>PIPELINE / AUTHORING</span><h2>Edit the pipeline</h2></header>
+      <div class="layout" class:yaml-closed={!yamlOpen} class:inspecting={!!inspectorSelection} id="layout">
         <EditorPanel
           pipelines={pipelinesBySignal}
           yaml={executableYaml}
@@ -445,7 +450,8 @@
             />
           </div>
         </div>
-        <div inert={!draftReady}>
+        {#if inspectorSelection}
+        <div class="inspector-column" inert={!draftReady}>
         <StageInspector
           selection={inspectorSelection}
           pipelines={pipelinesBySignal}
@@ -456,6 +462,7 @@
           onRemove={handleInspectorRemove}
         />
         </div>
+        {/if}
       </div>
 
       {#snippet executeResultsBody()}
@@ -467,6 +474,7 @@
           <section class="results" data-od-id="stage-results">
             <ResultsView
               {result}
+              {executedRunId}
               error={resultError}
               {originalData}
               signal={resultSignal}
@@ -519,6 +527,7 @@
                 class="panel-max-btn"
                 onclick={openResultsViewport}
                 title="Fill viewport"
+                bind:this={fillViewportButton}
                 data-od-id="maximize-results"
                 aria-haspopup="dialog"
               >Fill viewport</button>
@@ -539,19 +548,22 @@
       {/if}
     </div>
   {:else}
-    <div class="signal-bar">
-      <label for="signal-select">Signal</label>
-      <select id="signal-select" bind:value={selectedSignal}>
-        <option value="traces">traces</option>
-        <option value="logs">logs</option>
-        <option value="metrics">metrics</option>
-      </select>
-    </div>
-    <PipelineBuilder {pipeline} signal={selectedSignal} pipelineYaml={pipelineYaml} onValidate={handleValidate} onImport={openImport} onchange={handlePipelineChange} />
+    <PipelineBuilder {pipeline} signal={selectedSignal} pipelineYaml={pipelineYaml} onValidate={handleValidate} onImport={openImport} onchange={handlePipelineChange}>
+      {#snippet signalBar()}
+        <div class="signal-bar">
+          <label for="signal-select">Signal</label>
+          <select id="signal-select" bind:value={selectedSignal}>
+            <option value="traces">traces</option>
+            <option value="logs">logs</option>
+            <option value="metrics">metrics</option>
+          </select>
+        </div>
+      {/snippet}
+    </PipelineBuilder>
     <section class="execution-section"><h2>Execute</h2><RunSelector {pipelineYaml} bind:signal={selectedSignal} onresult={(r, e, id, payload, yaml, signal) => handleExecuteResult(r, e, id, payload, yaml, signal, 'pipeline')} onrunselect={(id, payload, signal) => handleRunSelect('pipeline', id, payload, signal)} /></section>
   {/if}
   {#if activeTab !== 'graph'}
-    <section class="results-section"><h2>Results</h2><ResultsView {result} error={resultError} {originalData} stale={resultsStale} signal={resultSignal} /></section>
+    <section class="results-section"><h2>Results</h2><ResultsView {result} {executedRunId} error={resultError} {originalData} stale={resultsStale} signal={resultSignal} /></section>
   {/if}
   {#if showImport}
     <div
@@ -592,16 +604,68 @@
     overflow: auto;
   }
 
+  .author-heading { padding: 0 4px; color: var(--shell-text); }
+  .author-heading span { font: 600 10px var(--font-mono); letter-spacing: .1em; color: var(--shell-muted); }
+  .author-heading h2 { font-size: clamp(22px, 2vw, 32px); margin: 2px 0 0; }
+  .inspector-column { min-height: 0; overflow: auto; background: var(--color-surface-2); border-inline-start: 1px solid var(--color-border); }
+  /* One source for the design-system remap. Every scope sets color-scheme so light-dark() follows
+     the shell's Theme select: the Graph shell (canvas, inspector, Execute & Results bar and its
+     viewport dialog), the Quick/Pipeline body with its modals, and the import dialog. ResultsView
+     carries its own remap on .results-view, which overrides what it inherits from here. */
+  .graph-shell,
+  :global(.app-body.legacy),
+  :global(.modal-overlay) {
+    color-scheme: var(--shell-scheme, light dark);
+    --color-bg: light-dark(#f2f5fb, #1a1b26);
+    --color-surface: light-dark(#fff, #202332);
+    --color-surface-2: light-dark(#eaf0fa, #24283b);
+    --color-surface-hover: light-dark(#dfebff, #354775);
+    --color-border: light-dark(#cbd6e7, #414866);
+    --color-text: light-dark(#182338, #e1e7fc);
+    --color-text-secondary: light-dark(#4c5d78, #a9b6d7);
+    --focus: light-dark(#2057c5, #9ebaff);
+    --color-info-text: var(--focus);
+    --text-link: var(--focus);
+    --color-error-text: light-dark(#8a284b, #ffc0d7);
+    --color-error-bg: light-dark(#f9e6ec, #472e42);
+    --color-warning-text: light-dark(#694900, #f1cf82);
+    --color-warning-bg: light-dark(#fff0cc, #493b25);
+    --color-success-text: light-dark(#225638, #a9e7c4);
+    --color-success-bg: light-dark(#e2f3e9, #253c35);
+    --action-bg: light-dark(#1f59cf, #7aa2f7);
+    --action-fg: light-dark(#fff, #16213a);
+    /* Selection (checked chips and pills) is not an action: quieter than --action-bg, with a border. */
+    --selection-bg: light-dark(#dfebff, #354775);
+    --selection-fg: light-dark(#1b3e88, #e3ecff);
+    --graph-control-border: light-dark(#7688a6, #7885a9);
+    --graph-traces: light-dark(#234a99, #b6ceff);
+    --graph-logs: light-dark(#59358e, #dfc8ff);
+    --graph-metrics: light-dark(#175671, #a9e4f5);
+    color: var(--color-text);
+  }
+
+  /* Only control boundaries take the control-border token; ResultsView keeps its own. */
+  .graph-shell :global(:is(button, input, select, textarea):not(.results-view *)),
+  :global(.app-body.legacy) :global(:is(button, input, select, textarea):not(.results-view *)),
+  :global(.modal-overlay) :global(:is(button, input, select, textarea)) {
+    --color-border: var(--graph-control-border);
+  }
+
   .layout {
     display: grid;
-    grid-template-columns: 360px minmax(0, 1fr) 290px;
-    gap: 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    overflow: hidden;
+    grid-template-columns: 360px minmax(0, 1fr);
+    gap: 0;
     align-items: stretch;
     flex: 1 0 400px;
     min-height: 400px;
   }
 
-  .layout.yaml-closed {
+  .layout.inspecting { grid-template-columns: 360px minmax(0, 1fr) 290px; }
+  .layout.yaml-closed { grid-template-columns: minmax(0, 1fr); }
+  .layout.yaml-closed.inspecting {
     grid-template-columns: minmax(0, 1fr) 290px;
   }
 
@@ -636,7 +700,12 @@
 
   .panel.bottom.collapsed {
     flex: 0 0 auto;
-    height: 58px !important;
+  }
+
+  .panel.bottom.collapsed .panel-head {
+    padding-block: 2px 6px;
+    min-height: 0;
+    border: none;
   }
 
   .results-dialog {
@@ -663,13 +732,14 @@
     border: 0;
   }
 
-  .results-dialog .bottom-content {
-    min-height: calc(100dvh - 72px);
-    flex: 1;
+  .results-dialog .results {
+    display: flex;
+    flex-direction: column;
+    padding: 24px;
   }
 
-  .results-dialog .results {
-    padding: 24px;
+  .results-dialog .results > :global(.results-view) {
+    flex: 1 0 auto;
   }
 
   :global(body:has(.results-dialog[open])) {
@@ -768,18 +838,25 @@
   .signal-bar {
     display: flex;
     align-items: center;
-    gap: .5rem;
-    margin-bottom: 1rem;
-    color: var(--color-text);
+    gap: 8px;
+    color: var(--color-text-secondary);
+  }
+
+  .signal-bar label {
+    margin: 0;
+    font-size: 12px;
   }
 
   .signal-bar select {
-    padding: .35rem .6rem;
-    border-radius: 6px;
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: inherit;
+    width: auto;
+    min-width: 120px;
     min-height: 44px;
+    font-size: 13px;
+  }
+
+  /* The Execute controls keep the Graph column's width inside the full-width Builder column. */
+  .execution-section :global(.run-selector) {
+    max-width: 420px;
   }
 
   .execution-section,
@@ -793,7 +870,7 @@
   .results-section h2 {
     font-size: var(--font-size-lg);
     font-weight: 600;
-    margin: 0 0 .75rem 0;
+    margin: 0 0 12px 0;
     color: var(--color-text);
   }
 
@@ -829,8 +906,9 @@
   }
 
   @media (max-width: 1450px) {
+    .layout.inspecting { grid-template-columns: minmax(0, 1fr) 290px; }
     .layout {
-      grid-template-columns: minmax(0, 1fr) 290px;
+      grid-template-columns: minmax(0, 1fr);
       flex-basis: 612px;
       grid-template-rows: 200px minmax(400px, 1fr);
     }
@@ -847,18 +925,19 @@
   }
 
   @media (max-width: 960px) {
-    .layout,
+    .layout, .layout.inspecting, .layout.yaml-closed.inspecting,
     .layout.yaml-closed {
       grid-template-columns: 1fr;
-      flex-basis: 1114px;
-      grid-template-rows: 200px 650px 240px;
+      flex-basis: auto;
+      grid-template-rows: 200px 650px;
+      grid-auto-rows: auto;
     }
-    .layout.yaml-closed {
-      flex-basis: 902px;
-      grid-template-rows: 650px 240px;
+    .layout.yaml-closed, .layout.yaml-closed.inspecting {
+      flex-basis: auto;
+      grid-template-rows: 650px;
     }
     .layout :global(.graph-workspace) {
-      grid-template-rows: 200px minmax(360px, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
     }
     .layout :global(.palette) {
       width: 100%;
@@ -872,6 +951,20 @@
     .execute {
       border-right: 0;
       border-bottom: 1px solid var(--color-border);
+    }
+    .results-dialog .bottom-content {
+      display: flex;
+      flex-direction: column;
+    }
+    .results-dialog .execute,
+    .results-dialog .results {
+      overflow: visible;
+    }
+    .results-dialog .execute {
+      flex: none;
+    }
+    .results-dialog .results {
+      flex: 1 0 auto;
     }
   }
 </style>

@@ -58,6 +58,7 @@
     const swimlaneNode = flowNodes.find((n) => n.id === parentId)
     if (swimlaneNode) {
       const w = swimlaneWidthForStageCount(stages.length)
+      swimlaneNode.data = { ...swimlaneNode.data, stageCount: stages.length }
       swimlaneNode.width = w
       swimlaneNode.style = `width: ${w}px; height: ${swimlaneNode.height}px`
     }
@@ -400,10 +401,14 @@
 </script>
 
 <section class="flow-container panel" data-od-id="signal-graph">
+  <div class="graph-workspace flow-layout">
+    <StagePalette bind:targetSignal onSnippetView={handleSnippetView} onAddStage={addStageToSignal} />
+    <div class="graph-area">
   <div class="panel-head builder-header">
     <h2>Pipeline flow</h2>
     <div class="toolbar">
       {#if !yamlOpen}
+        <span class="tiny muted">YAML synced</span>
         <button
           type="button"
           id="show-yaml"
@@ -420,10 +425,7 @@
     </div>
   </div>
 
-  <div class="graph-workspace flow-layout">
-    <StagePalette {onImport} {onExport} bind:targetSignal onSnippetView={handleSnippetView} onAddStage={addStageToSignal} />
-    <div class="graph-area">
-      <p class="graph-help tiny muted">Drag cards to reorder · drop between nodes to insert · select to edit</p>
+
       <SwimlaneRow
         bind:nodes
         bind:edges
@@ -433,7 +435,6 @@
         onSnippetApply={(snippet) => addStageToSignal({ type: snippet.type, signal: targetSignal, snippet })}
         nodeTypes={{ stage: StageFlowNode, swimlane: SwimlaneNode, infra: InfraNode }}
         {pipelineVersion}
-        hasStages={nodes.some(n => n.type === 'stage')}
         {onNodeEdit}
         {onNodeSelected}
         {onResultClear}
@@ -455,8 +456,8 @@
     height: 100%;
     min-height: 0;
     background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
+    border: none;
+    border-radius: 0;
     overflow: hidden;
   }
 
@@ -467,7 +468,7 @@
     gap: 12px;
     padding: 12px 16px;
     border-bottom: 1px solid var(--color-border);
-    min-height: 58px;
+    min-height: 44px;
     flex-shrink: 0;
   }
 
@@ -487,7 +488,9 @@
 
   .toolbar button {
     font-size: 12px;
-    min-height: 44px;
+    min-height: 30px;
+    padding: 4px 8px;
+    background: var(--color-surface);
   }
 
   .toolbar .ghost {
@@ -511,7 +514,6 @@
     overflow: hidden;
   }
 
-  .graph-help,
   .graph-feedback {
     padding: 12px;
     margin: 0;

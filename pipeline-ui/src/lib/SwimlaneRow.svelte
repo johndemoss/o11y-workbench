@@ -1,4 +1,7 @@
 <script lang="ts">
+  import FitOnResize from './FitOnResize.svelte'
+  let canvasWidth = $state(0)
+  let canvasHeight = $state(0)
   import { setContext, untrack } from 'svelte'
   import '@xyflow/svelte/dist/style.css'
   import {
@@ -29,7 +32,6 @@
     edges = $bindable<Edge[]>([]),
     nodeTypes = {},
     pipelineVersion = 0,
-    hasStages = false,
     snippetModal = $bindable(false),
     snippetConfig = $bindable<SnippetTemplate | null>(null),
     targetSignal = $bindable<SignalType>('traces'),
@@ -44,7 +46,6 @@
     edges: Edge[]
     nodeTypes: Record<string, any>
     pipelineVersion: number
-    hasStages: boolean
     snippetModal: boolean
     snippetConfig: SnippetTemplate | null
     targetSignal: SignalType
@@ -245,13 +246,7 @@
       {connectError}
     </div>
   {/if}
-  {#if !hasStages}
-    <div class="empty-state">
-      <p>Drag stages from the palette to begin building your pipeline.</p>
-      <p class="hint">Or click "Import YAML" to load an existing pipeline.</p>
-    </div>
-  {/if}
-  <div class="svelte-flow-wrapper" class:empty={!hasStages}>
+  <div class="svelte-flow-wrapper" bind:clientWidth={canvasWidth} bind:clientHeight={canvasHeight}>
     {#key pipelineVersion}
     <SvelteFlow
       {nodeTypes}
@@ -260,14 +255,15 @@
       {edges}
       fitView
       minZoom={0.10}
-      fitViewOptions={{ padding: 0.3 }}
+      fitViewOptions={{ padding: 0.12 }}
       defaultEdgeOptions={{ type: 'straight' }}
       onconnect={handleConnect}
       onnodeclick={handleNodeClick}
       onnodedragstop={handleNodeDragStop}
       onpaneclick={() => onNodeSelected?.(null)}
     >
-      <Controls />
+      <FitOnResize width={canvasWidth} height={canvasHeight} />
+      <Controls orientation="horizontal" />
       <Background variant={BackgroundVariant.Dots} />
       {#if showMiniMap}
         <MiniMap pannable zoomable nodeStrokeColor="#334155" nodeColor="#1e293b" maskColor="rgba(0,0,0,0.7)" style="width: 120px; height: 80px;" />
@@ -327,35 +323,14 @@
     overflow: hidden;
   }
 
-  .empty-state {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    text-align: center;
-    z-index: 5;
-    pointer-events: none;
-  }
-
-  .empty-state p {
-    margin: var(--space-xs, 0.25rem) 0;
-    font-size: var(--font-size-md, 0.9rem);
-  }
-
-  .empty-state .hint {
-    font-size: var(--font-size-sm, 0.8rem);
-    opacity: 0.7;
-  }
-
   .svelte-flow-wrapper {
     position: absolute;
     inset: 0;
     z-index: 1;
     --background-color: var(--color-bg, #0f172a);
   }
-  .svelte-flow-wrapper.empty {
-    opacity: 0.3;
-    pointer-events: all;
+  .svelte-flow-wrapper :global(.svelte-flow) {
+    background: var(--color-bg);
   }
 
   .confirm-overlay {

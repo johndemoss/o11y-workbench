@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 const rawPort = process.env.O11Y_E2E_PORT ?? '5199'
 const parsedPort = Number(rawPort)
@@ -107,4 +107,9 @@ export async function tracesStageOrder(page: Page): Promise<string[]> {
         .sort((a, b) => a.x - b.x)
         .map((entry) => entry.id),
     )
+}
+
+/** A stage card's action buttons take pointer events only while the card is hovered or selected, as a person would. */
+export async function hoverStageCard(node: Locator): Promise<void> {
+  await node.locator('.node-card').hover()
 }

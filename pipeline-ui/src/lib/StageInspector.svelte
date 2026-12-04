@@ -53,8 +53,7 @@
 
 <aside class="panel inspector" data-od-id="persistent-stage-inspector">
   <div class="panel-head">
-    <h2>{heading}</h2>
-    <span class="tiny muted" id="stage-type">{typeHint}</span>
+    <h2>{selection?.kind === 'stage' ? `${selection.signal} · ${typeHint}` : heading}</h2>
   </div>
   <div class="panel-body">
     {#if selection?.kind === 'receiver'}
@@ -104,9 +103,9 @@
 
 <style>
   .inspector {
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
+    background: var(--color-surface-2);
+    border: none;
+    border-radius: 0;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -121,15 +120,12 @@
     gap: 12px;
     padding: 12px 16px;
     border-bottom: 1px solid var(--color-border);
-    min-height: 58px;
+    min-height: 42px;
     flex-shrink: 0;
   }
 
-  .panel-head h2 { font-size: 14px; margin: 0; }
+  .panel-head h2 { font: 600 11px var(--font-mono); text-transform: uppercase; letter-spacing: .08em; margin: 0; }
   .panel-body { padding: 12px 14px; overflow: auto; flex: 1; min-height: 0; }
-  .panel-head .tiny {
-    font: 12px var(--font-mono);
-  }
   .tiny { font-size: 12px; }
   .muted { color: var(--color-text-secondary); }
   .mono-title {

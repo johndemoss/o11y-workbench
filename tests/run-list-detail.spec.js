@@ -22,15 +22,106 @@ async function safeEval(page, fn, arg) {
 }
 
 test.describe('Run list summary + detail Get-by-id', () => {
+  test('inspects and downloads the same retained capture in both themes', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    await page.goto('/');
+    await page.click('#open-generator-btn');
+    await page.locator('#signal-type .pill-all').click();
+    await page.locator('#trace-count').fill('2');
+    await page.locator('#rate').fill('0');
+
+    const newRun = page.waitForResponse(response =>
+      isExactListRunsUrl(response.url()) && response.request().method() === 'POST'
+    );
+    await page.locator('#run-btn').click();
+    const response = await newRun;
+    expect(response.ok()).toBeTruthy();
+    const { id } = await response.json();
+    expect(id).toMatch(/^run-\d+$/);
+    const runDetail = page.waitForResponse(response =>
+      new URL(response.url()).pathname === `/api/runs/${id}` && response.request().method() === 'GET'
+    );
+    await page.locator(`.run-card.completed[data-run-id="${id}"]`).click();
+    const { log_data, metric_data } = await (await runDetail).json();
+    const [firstLog] = log_data.resourceLogs[0].scopeLogs[0].logRecords;
+    const { message } = JSON.parse(firstLog.body.stringValue);
+    expect(message).toBeTruthy();
+    const metrics = metric_data.resourceMetrics.flatMap(r => r.scopeMetrics.flatMap(s => s.metrics));
+    const histogramIndex = metrics.findIndex(m => m.histogram);
+    expect(histogramIndex).toBeGreaterThanOrEqual(0);
+    const histogramCount = metrics[histogramIndex].histogram.dataPoints.reduce((total, p) => total + BigInt(p.count), 0n);
+
+    const detail = page.locator('#detail-section');
+    const desktop = page.viewportSize();
+    await expect(detail.locator('#detail-id')).toHaveText(id);
+    for (const colorScheme of ['dark', 'light']) {
+      await page.getByRole('combobox', { name: 'Theme', exact: true }).selectOption(colorScheme);
+      await detail.locator('.detail-tab[data-tab="traces"]').click();
+      const raw = detail.locator('details.trace-raw');
+      await expect(raw).not.toHaveAttribute('open');
+      await raw.locator('summary').click();
+      await expect(raw.locator('pre')).toContainText('resourceSpans');
+
+      const logs = detail.locator('.detail-tab[data-tab="logs"]');
+      await logs.press('Enter');
+      await expect(logs).toBeFocused();
+      await expect(logs).toHaveAttribute('aria-pressed', 'true');
+      const logTable = detail.getByRole('region', { name: 'Log records' });
+      const timestampColumn = logTable.getByRole('columnheader', { name: 'Timestamp' });
+      const firstRow = logTable.locator('tr[data-log-idx="0"]');
+      await expect(timestampColumn).toBeVisible();
+      const timestamp = await firstRow.getByRole('cell').nth(1).innerText();
+      expect(timestamp).not.toBe('');
+      await page.setViewportSize({ width: 390, height: desktop.height });
+      await expect(timestampColumn).toBeHidden();
+      await expect(firstRow.locator('.severity-tag')).toBeVisible();
+      const logRecord = firstRow.getByRole('button', { name: message, exact: true });
+      await expect(logRecord).toBeVisible();
+      expect(await logTable.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await logRecord.press('Space');
+      await expect(logRecord).toBeFocused();
+      const expandedLog = detail.locator('#log-detail-0');
+      await expect(expandedLog.locator('.log-detail-time')).toHaveText(`Timestamp: ${timestamp}`);
+      await expect(expandedLog.locator('.log-detail-time')).toBeVisible();
+      const rawLog = expandedLog.locator('pre');
+      await expect(rawLog).toBeVisible();
+      expect(JSON.parse(await rawLog.textContent())).toEqual(firstLog);
+      expect(await logTable.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await page.setViewportSize(desktop);
+      const logDownload = detail.getByRole('link', { name: /download.*json/i });
+      await expect(logDownload).toHaveAttribute('href', `/api/runs/${id}/download?signal=logs&format=json`);
+      const downloadEvent = page.waitForEvent('download');
+      await logDownload.click();
+      const download = await downloadEvent;
+      expect(await download.failure()).toBeNull();
+      expect(download.suggestedFilename()).toMatch(/\.json$/);
+
+      await detail.locator('.detail-tab[data-tab="metrics"]').click();
+      const metricTable = detail.getByRole('region', { name: 'Metric series' });
+      await expect(metricTable.getByRole('columnheader', { name: 'Value(s)' })).toBeVisible();
+      await expect(metricTable.getByRole('columnheader', { name: 'Timestamp' })).toBeVisible();
+      await page.setViewportSize({ width: 390, height: desktop.height });
+      const histogramRow = metricTable.locator('tbody tr').nth(histogramIndex);
+      const count = histogramRow.getByText(new RegExp(`count:\\s+${histogramCount}\\b`, 'i'));
+      await expect(count).toBeVisible();
+      expect(await metricTable.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await expect(detail.getByRole('link', { name: /download.*json/i })).toHaveAttribute(
+        'href', `/api/runs/${id}/download?signal=metrics&format=json`
+      );
+      await page.setViewportSize(desktop);
+    }
+    expect(pageErrors).toEqual([]);
+  });
+
   test('list omits payloads; detail Get-by-id works; idle poll stops', async ({ page }) => {
     await page.goto('/');
+    await page.click('#open-generator-btn');
     await expect(page.locator('#run-btn')).toBeVisible();
 
     await page.evaluate(() => {
       const cb = document.querySelector('#signal-checkboxes input[value="traces"]');
       if (cb) cb.checked = true;
-      const area = document.getElementById('trace-config-area');
-      if (area) area.classList.remove('collapsed');
       const cnt = document.getElementById('trace-count');
       if (cnt) cnt.value = 1;
     });
@@ -139,5 +230,85 @@ test.describe('Run list summary + detail Get-by-id', () => {
     await expect(page.locator('#detail-section')).toBeVisible();
     await expect(page.locator('#detail-content')).not.toContainText('Failed to load');
     await expect(page.locator('#detail-content')).not.toHaveText('');
+  });
+
+  test('an opened job can be closed from its heading or with Escape without disturbing the job', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    await page.goto('/');
+    await page.click('#open-generator-btn');
+    await page.locator('#signal-type .pill-all').click();
+    await page.locator('#duration').fill('0');
+    await page.locator('#rate').fill('2');
+    const started = page.waitForResponse(response =>
+      isExactListRunsUrl(response.url()) && response.request().method() === 'POST'
+    );
+    await page.locator('#run-btn').click();
+    const { id } = await (await started).json();
+    const card = page.locator(`.run-card[data-run-id="${id}"]`);
+    const opener = card.locator('.info');
+    const detail = page.locator('#detail-section');
+    const close = detail.getByRole('button', { name: 'Close run detail' });
+    const jobStatus = async () => (await (await page.request.get(`/api/runs/${id}`)).json()).status;
+    const listGets = () => {
+      let count = 0;
+      const onRequest = (req) => { if (req.method() === 'GET' && isExactListRunsUrl(req.url())) count++; };
+      page.on('request', onRequest);
+      return { count: () => count, stop: () => page.off('request', onRequest) };
+    };
+
+    // Escape anywhere in the pane closes it and returns focus to the job's card.
+    await expect(card).toBeFocused();
+    await card.press('Enter');
+    await expect(detail.locator('#detail-id')).toHaveText(id);
+    await expect(detail.locator('.status-running')).toBeVisible();
+    const polls = listGets();
+    await close.focus();
+    await page.keyboard.press('Escape');
+    await expect(detail).toBeHidden();
+    await expect(card).toBeFocused();
+    // Polling carries on and leaves the closed pane alone; the job is untouched.
+    await expect.poll(polls.count, { timeout: 5000 }).toBeGreaterThanOrEqual(2);
+    polls.stop();
+    await expect(detail).toBeHidden();
+    expect(await jobStatus()).toBe('running');
+
+    // Card controls work with the pane closed; pane controls work with it open.
+    await card.getByRole('button', { name: 'Pause', exact: true }).click();
+    await expect(card.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
+    expect(await jobStatus()).toBe('paused');
+    await opener.click();
+    await expect(detail.locator('.status-paused')).toBeVisible();
+    await detail.getByRole('button', { name: 'Resume', exact: true }).click();
+    await expect(detail.locator('.status-running')).toBeVisible();
+    expect(await jobStatus()).toBe('running');
+    // The heading control is not part of the re-rendered evidence, so polling keeps its focus.
+    const rerenders = listGets();
+    await close.focus();
+    await expect.poll(rerenders.count, { timeout: 5000 }).toBeGreaterThanOrEqual(1);
+    rerenders.stop();
+    await expect(close).toBeFocused();
+    await close.click();
+    await expect(detail).toBeHidden();
+    await expect(card).toBeFocused();
+
+    // A job stopped while closed opens on its evidence; the chosen tab survives a close.
+    await card.getByRole('button', { name: 'Stop', exact: true }).click();
+    await expect.poll(jobStatus, { timeout: 10000 }).toBe('stopped');
+    await opener.click();
+    await expect(detail.locator('.capture-outcome')).toHaveText('Stopped');
+    const logsTab = detail.locator('.detail-tab[data-tab="logs"]');
+    await logsTab.click();
+    await expect(logsTab).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await expect(detail).toBeHidden();
+    await expect(card).toBeFocused();
+    await opener.click();
+    await expect(detail.locator('.capture-outcome')).toHaveText('Stopped');
+    await expect(logsTab).toHaveAttribute('aria-pressed', 'true');
+    await close.click();
+    await expect(detail).toBeHidden();
+    await expect(card).toBeFocused();
+    expect(pageErrors).toEqual([]);
   });
 });

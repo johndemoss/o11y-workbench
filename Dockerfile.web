@@ -4,6 +4,7 @@ WORKDIR /src/pipeline-ui
 COPY pipeline-ui/package*.json ./
 RUN npm ci --silent
 COPY pipeline-ui/ ./
+COPY internal/server/web/assets/workbench-shell.* /src/internal/server/web/assets/
 COPY scripts/check-ui-assets.mjs /src/scripts/check-ui-assets.mjs
 RUN npm run build && node ../scripts/check-ui-assets.mjs dist /pipeline/
 
