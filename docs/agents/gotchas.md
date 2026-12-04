@@ -4,7 +4,7 @@ Load this before serving, Docker, or `pipeline-ui` rebuilds.
 
 ## Serve
 
-- Always start the local web server with `./scripts/serve.sh` (`make serve` starts containers, not this launcher). It builds the Svelte UI, builds Go, builds OTTL worker binaries (`make ottl-workers`), stops the daemon it previously started, `nohup`s the binary from its private runtime directory `./.run/`, polls `/api/health`.
+- Always start the local web server with `./scripts/serve.sh` (`make serve` starts containers, not this launcher). It builds the Svelte UI, builds Go, builds OTTL worker binaries (`make ottl-workers`), installs the pinned Weaver into `~/.cache/o11y-workbench` on the first full build (`O11Y_WEAVER_PROVISION=0` skips it), stops the daemon it previously started, `nohup`s the binary from its private runtime directory `./.run/`, polls `/api/health`.
 - Cleanup: `./scripts/serve.sh --stop` — SIGTERM shuts down HTTP, cancels/joins generated jobs, finalizes TAP capture and stops supervised OTTL workers. The launcher stores a JSON PID record in `./.run/` and verifies process identity before signalling, so do not hand-edit that file.
 - Root browser bootstrap: `npm ci`, `npx playwright install chromium`, then `npm run test:browser`. Playwright owns `./scripts/serve.sh --foreground`, health-checks it and SIGTERM/joins it. Foreground mode never changes the daemon PID record. Tests refuse existing servers on port 18080; stop the daemon explicitly first.
 - The running binary is `./.run/o11y-workbench-web` (override the directory with `O11Y_WORKBENCH_RUNTIME_DIR`), not a tree-local `o11y-workbench-web`.
@@ -35,8 +35,8 @@ Vite proxies `/api/*` to the fixed target `http://127.0.0.1:18080` (`pipeline-ui
 
 ## Weaver check
 
-- The Pipeline Prototyper's **Check with Weaver** runs `weaver registry live-check` from `O11Y_WEAVER_BIN` against the registry at `O11Y_WEAVER_REGISTRY=<version>=</abs/path>`. Both come from the environment; nothing is downloaded. `versions/otel.env` pins `OTEL_WEAVER_VERSION` / `OTEL_SEMCONV_VERSION`, and a mismatch leaves the check unavailable. See `docs/weaver-check.md`.
-- Without those variables the server starts normally and the card reports `unavailable`; CI and the container image have no Weaver. Unit tests use the fake Weaver in `internal/weaver/fakeweaver` (the test binary re-executed with `O11Y_FAKE_WEAVER=1`); the live test skips unless `O11Y_TEST_WEAVER_BIN` / `O11Y_TEST_WEAVER_REGISTRY` are set.
+- The Pipeline Prototyper's **Check with Weaver** runs `weaver registry live-check` from `O11Y_WEAVER_BIN` against the registry at `O11Y_WEAVER_REGISTRY=<version>=</abs/path>`. `serve.sh` installs the pinned pair into `~/.cache/o11y-workbench` on the first full build (`scripts/provision-weaver.sh`, also `make weaver`: one download, SHA-256-checked against `versions/otel.env`) and then exports both keys unless already set; `O11Y_WEAVER_PROVISION=0` skips the download. The server itself never downloads anything. `versions/otel.env` pins `OTEL_WEAVER_VERSION` / `OTEL_SEMCONV_VERSION`, and a mismatch leaves the check unavailable. See `docs/weaver-check.md`.
+- Without those variables the server starts normally and the card reports `unavailable`; CI (`O11Y_WEAVER_PROVISION=0`) and the container image install no Weaver. Unit tests use the fake Weaver in `internal/weaver/fakeweaver` (the test binary re-executed with `O11Y_FAKE_WEAVER=1`); the live test skips unless `O11Y_TEST_WEAVER_BIN` / `O11Y_TEST_WEAVER_REGISTRY` are set.
 - Each check is one short-lived Weaver process per side on ephemeral loopback ports, drained stderr, bounded report, SIGTERM → SIGKILL on error, timeout and `Close`. Keep it that way: never pass `--quiet` (it hides the port lines), never add `--emit-otlp-logs`, policies or a registry URL.
 
 ## Docker / compose / remotetap

@@ -107,6 +107,16 @@ func TestValidate(t *testing.T) {
 	}
 }
 
+// The card has to tell a person how to get the check: the launcher installs
+// Weaver on first start, and the two keys remain the override.
+func TestNotProvisionedMessageNamesBothWaysToProvision(t *testing.T) {
+	for _, want := range []string{"./scripts/serve.sh", "~/.cache/o11y-workbench", EnvBin, EnvRegistry} {
+		if !strings.Contains(NotProvisionedMessage, want) {
+			t.Errorf("NotProvisionedMessage does not mention %q: %q", want, NotProvisionedMessage)
+		}
+	}
+}
+
 func TestNewCheckerWithDefaults(t *testing.T) {
 	c := NewChecker(Config{})
 	if c.Provisioned() || c.Reason() != NotProvisionedMessage {

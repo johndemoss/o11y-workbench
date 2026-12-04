@@ -16,6 +16,11 @@ concurrency:
 permissions:
   contents: read
 
+# No job downloads Weaver: the browser jobs start serve.sh --foreground, which
+# otherwise installs the pinned Weaver into the cache on first start.
+env:
+  O11Y_WEAVER_PROVISION: '0'
+
 jobs:
   secrets:
     runs-on: ubuntu-latest

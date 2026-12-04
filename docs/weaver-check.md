@@ -29,7 +29,16 @@ Weaver runs in v1 mode against a v1-format registry: span names and kinds are ne
 
 ## Provisioning
 
-Nothing is downloaded. Two environment variables point at local files; the server verifies them at start-up and logs why the check is unavailable when they are missing:
+`./scripts/serve.sh` provisions Weaver on first start. One download fetches the pinned Weaver release for this machine and the pinned semantic-conventions snapshot, both are checked against the SHA-256 pins in `versions/otel.env` before anything is extracted, and both are installed into the user cache (`~/.cache/o11y-workbench`, or `$XDG_CACHE_HOME/o11y-workbench`):
+
+```
+~/.cache/o11y-workbench/weaver/<version>/weaver
+~/.cache/o11y-workbench/semconv/<version>/snapshot/model
+```
+
+Later starts find the pinned pair there and only export the two paths, so the check is ready on every start after the first. `make weaver` does the same install on its own. Set `O11Y_WEAVER_PROVISION=0` to skip the download; a cache that already holds the pinned versions is still used. Offline, a checksum mismatch or a machine without a Weaver release leaves the cache untouched, prints the reason and starts the server with the check `unavailable`.
+
+The server itself downloads nothing: it verifies the two paths at start-up and logs why the check is unavailable when they are missing. To use a Weaver or registry kept somewhere else, export the two keys before starting; `./scripts/serve.sh` leaves them as set:
 
 ```bash
 export O11Y_WEAVER_BIN=/abs/path/to/weaver
@@ -40,14 +49,14 @@ export O11Y_WEAVER_REGISTRY=1.30.0=/abs/path/to/semantic-conventions/model
 - `O11Y_WEAVER_BIN` — an executable file, by absolute path. `weaver --version` must print `weaver <version>`.
 - `O11Y_WEAVER_REGISTRY` — `<version>=<absolute path>` to a registry's `model` directory (a local checkout or unpacked release of [semantic-conventions](https://github.com/open-telemetry/semantic-conventions/releases)). The label is what the card shows; the path must be a directory, never a URL.
 
-`versions/otel.env` pins the pair the workbench is verified with, and `./scripts/serve.sh` exports them:
+`versions/otel.env` pins the pair the workbench is verified with, and the checksums the install accepts:
 
 ```
 OTEL_WEAVER_VERSION=0.28.0
 OTEL_SEMCONV_VERSION=1.30.0
 ```
 
-A different `weaver` version or registry label leaves the check unavailable with a message naming the pin. The container image and CI do not ship Weaver or a registry, so there the card reports `unavailable`.
+A different `weaver` version or registry label leaves the check unavailable with a message naming the pin. The container image and CI do not install Weaver or a registry, so there the card reports `unavailable`.
 
 ## How a check runs
 
@@ -77,13 +86,13 @@ Both ports are ephemeral, so two workbench servers on one machine cannot collide
 
 ## Testing
 
-CI has no Weaver. `internal/weaver` runs its lifecycle against a fake Weaver (`internal/weaver/fakeweaver`, the test binary re-executed with `O11Y_FAKE_WEAVER=1`) that announces ephemeral ports, serves the admin endpoints, records what it receives and can hang, exit early or serve an oversized report; the server tests use the same fake. Report fixtures are two trimmed Weaver reports under `internal/weaver/testdata/` (the `seen_registry_*` maps removed).
+CI has no Weaver. `internal/weaver` runs its lifecycle against a fake Weaver (`internal/weaver/fakeweaver`, the test binary re-executed with `O11Y_FAKE_WEAVER=1`) that announces ephemeral ports, serves the admin endpoints, records what it receives and can hang, exit early or serve an oversized report; the server tests use the same fake. Report fixtures are two trimmed Weaver reports under `internal/weaver/testdata/` (the `seen_registry_*` maps removed). `scripts/provision-weaver.test.mjs` runs the installer against local fixture archives: verify then install, the cached skip, and the refusals.
 
-To run the real check, point the live test at a provisioned Weaver:
+To run the real check against the cache `./scripts/serve.sh` installs:
 
 ```bash
-O11Y_TEST_WEAVER_BIN=/abs/path/to/weaver \
-O11Y_TEST_WEAVER_REGISTRY=1.30.0=/abs/path/to/semantic-conventions/model \
+O11Y_TEST_WEAVER_BIN="$HOME/.cache/o11y-workbench/weaver/0.28.0/weaver" \
+O11Y_TEST_WEAVER_REGISTRY="1.30.0=$HOME/.cache/o11y-workbench/semconv/1.30.0/snapshot/model" \
 go test -run TestLiveCheck ./internal/weaver/
 ```
 
