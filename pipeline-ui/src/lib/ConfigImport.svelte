@@ -252,10 +252,6 @@ service:
     cursor: pointer;
   }
 
-  .import-btn:hover:not(:disabled) {
-    background: var(--color-primary-hover, #2563eb);
-  }
-
   .import-btn:disabled {
     opacity: 0.6;
     cursor: not-allowed;
