@@ -1,10 +1,15 @@
 .DEFAULT_GOAL := help
-.PHONY: build-pipeline-ui build-all test serve serve-stop help otel-start otel-stop dev dev-remotetap clean clean-remotetap otel-demo-sender otel-demo-sender-stop build-images logs ps ottl-workers
+.PHONY: build-pipeline-ui build-all test serve serve-stop help otel-start otel-stop dev dev-remotetap clean clean-remotetap otel-demo-sender otel-demo-sender-stop build-images logs ps ottl-workers weaver
 
 .PHONY: ottl-workers
 ottl-workers:
 	cd workers/ottl-0.163 && go build -o ../../bin/ottl-worker-0.163.0 .
 	cd workers/ottl-0.164 && go build -o ../../bin/ottl-worker-0.164.0 .
+
+# Install the pinned Weaver binary and semantic-convention registry for the
+# Weaver check into ~/.cache/o11y-workbench (serve.sh runs this on first start).
+weaver:
+	./scripts/provision-weaver.sh
 
 build-pipeline-ui:
 	./scripts/build-ui.sh pipeline-ui
@@ -48,6 +53,7 @@ help:
 	@echo "==> Local Development:"
 	@echo "  make build-pipeline-ui   Build the Svelte frontend locally"
 	@echo "  make ottl-workers        Build extra-train OTTL worker binaries into bin/"
+	@echo "  make weaver              Install the pinned Weaver and registry for the Weaver check"
 	@echo "  make build-all           Build everything locally (frontend + Go binary)"
 	@echo "  make test                Run all tests"
 	@echo ""

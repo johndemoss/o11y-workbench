@@ -79,8 +79,9 @@ func parseRegistrySetting(raw string) (version, path string) {
 
 // NotProvisionedMessage is the one line the Results card shows when the check
 // has not been set up on this server.
-const NotProvisionedMessage = "Weaver check is not provisioned on this server. Set " +
-	EnvBin + " to the Weaver binary and " + EnvRegistry + " to \"<version>=</path/to/registry/model>\" to enable it."
+const NotProvisionedMessage = "Weaver check is not provisioned on this server. Start the server with " +
+	"./scripts/serve.sh, which installs the pinned Weaver and registry into ~/.cache/o11y-workbench on first start, " +
+	"or set " + EnvBin + " to another Weaver binary and " + EnvRegistry + " to \"<version>=</path/to/registry/model>\"."
 
 // validate checks the configured paths and the Weaver version, returning the
 // reason the check is unavailable or "" when it is ready. Nothing is created.

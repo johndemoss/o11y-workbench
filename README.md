@@ -253,7 +253,7 @@ The **Pipeline Prototyper** is a visual pipeline builder (Svelte SPA) that mirro
 - **OTel Config import** — import existing `pipelines:` blocks from collector config YAML.
 - **Export to YAML** — download pipeline definitions as OTel-compatible config.
 - **Statement snippets** — built-in library of common OTTL transform/filter statements.
-- **Check with Weaver** — after executing a pipeline, check its final output and the executed input against a local semantic-convention registry and see which findings the pipeline introduced, resolved and left unchanged. Opt-in: set `O11Y_WEAVER_BIN` and `O11Y_WEAVER_REGISTRY` to a Weaver binary and a registry snapshot; nothing is downloaded. See [docs/weaver-check.md](docs/weaver-check.md).
+- **Check with Weaver** — after executing a pipeline, check its final output and the executed input against a local semantic-convention registry and see which findings the pipeline introduced, resolved and left unchanged. `./scripts/serve.sh` installs the pinned Weaver and registry on first start; `O11Y_WEAVER_BIN` and `O11Y_WEAVER_REGISTRY` point the check at another installation. See [docs/weaver-check.md](docs/weaver-check.md).
 
 ### Architecture
 

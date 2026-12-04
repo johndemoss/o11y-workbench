@@ -26,7 +26,8 @@ usage() {
   printf '%s\n' \
     'Usage: ./scripts/serve.sh [--addr HOST:PORT] [--allowed-hosts HOSTS] [--wait SECONDS] [--foreground] [--skip-build]' \
     '       ./scripts/serve.sh --stop' \
-    'Default: rebuild both UIs, Go binary and OTTL workers; start loopback daemon on 127.0.0.1:18080.' \
+    'Default: rebuild both UIs, Go binary and OTTL workers, install the pinned Weaver on first start, and start a loopback daemon on 127.0.0.1:18080.' \
+    'O11Y_WEAVER_PROVISION=0 skips that one download; O11Y_WEAVER_BIN / O11Y_WEAVER_REGISTRY point the check at another Weaver and registry.' \
     '--addr: listen address passed to the server (default 127.0.0.1:18080).' \
     '--allowed-hosts: comma-separated extra hostnames/IPs the server accepts in the Host header.' \
     '--foreground: exec the server; caller owns readiness/shutdown. Does not touch the daemon PID record.' \
@@ -129,6 +130,38 @@ fi
 if [ -n "${O11Y_OTTL_WORKERS:-}" ]; then
   echo "==> OTTL workers: $O11Y_OTTL_WORKERS"
 fi
+
+# The Weaver check needs a Weaver binary and a registry snapshot. The first full
+# build installs the pinned pair into the user cache (scripts/provision-weaver.sh)
+# and every start then exports both paths, unless the operator already pointed
+# the check elsewhere with O11Y_WEAVER_BIN / O11Y_WEAVER_REGISTRY. The server
+# itself never downloads anything.
+weaver_cache="${XDG_CACHE_HOME:-$HOME/.cache}/o11y-workbench"
+weaver_bin="$weaver_cache/weaver/${OTEL_WEAVER_VERSION:-}/weaver"
+weaver_registry="$weaver_cache/semconv/${OTEL_SEMCONV_VERSION:-}/snapshot/model"
+
+weaver_provision() {
+  if [ "${O11Y_WEAVER_PROVISION:-1}" = "0" ]; then
+    echo "==> Weaver provisioning skipped (O11Y_WEAVER_PROVISION=0)"
+    return 0
+  fi
+  "$PROJECT_DIR/scripts/provision-weaver.sh" || {
+    echo "WARNING: Weaver is not provisioned; the check reports unavailable until it is." >&2
+    echo "         Fix the error above and run ./scripts/serve.sh again, or set O11Y_WEAVER_BIN and O11Y_WEAVER_REGISTRY." >&2
+  }
+}
+
+weaver_export() {
+  if [ -z "${O11Y_WEAVER_BIN:-}" ] && [ -z "${O11Y_WEAVER_REGISTRY:-}" ] &&
+    [ -n "${OTEL_SEMCONV_VERSION:-}" ] && [ -x "$weaver_bin" ] && [ -d "$weaver_registry" ]; then
+    export O11Y_WEAVER_BIN="$weaver_bin"
+    export O11Y_WEAVER_REGISTRY="${OTEL_SEMCONV_VERSION}=$weaver_registry"
+  fi
+  if [ -n "${O11Y_WEAVER_BIN:-}" ] && [ -n "${O11Y_WEAVER_REGISTRY:-}" ]; then
+    echo "==> Weaver check: $O11Y_WEAVER_BIN, registry $O11Y_WEAVER_REGISTRY"
+  fi
+}
+
 if $FOREGROUND; then
   # Playwright and other callers own this process group and drive shutdown
   # themselves. Never read, replace or remove the operator's daemon PID record.
@@ -145,6 +178,7 @@ if $FOREGROUND; then
     runtime_install_binary "$tmp_bin" "$BINARY"
     echo "==> Go binary rebuilt with embedded frontend assets"
     (cd "$PROJECT_DIR" && make ottl-workers)
+    weaver_provision
     release_locks
   else
     runtime_verify_executable "$BINARY" || {
@@ -153,6 +187,7 @@ if $FOREGROUND; then
     }
     echo "WARNING: --skip-build reuses $BINARY without checking source/asset freshness" >&2
   fi
+  weaver_export
   echo "==> Serving foreground on $ADDR (caller owns shutdown)..."
   exec "$BINARY" "${SERVER_ARGS[@]}"
 fi
@@ -177,6 +212,7 @@ if ! $SKIP_BUILD; then
   echo "==> Go binary rebuilt with embedded frontend assets"
   echo "==> Building OTTL worker binaries..."
   (cd "$PROJECT_DIR" && make ottl-workers)
+  weaver_provision
   runtime_release_lock "$BUILD_LOCK_DIR"
   BUILD_LOCK_HELD=false
 else
@@ -197,6 +233,7 @@ if [ "$(runtime_platform)" = Linux ] && ! runtime_pidfd_available; then
   exit 1
 fi
 
+weaver_export
 
 echo "==> Starting o11y-workbench-web on $ADDR..."
 nohup "$BINARY" "${SERVER_ARGS[@]}" </dev/null >/dev/null 2>&1 &
