@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 
 	"github.com/johndemoss/o11y-workbench/internal/gen"
+	"github.com/johndemoss/o11y-workbench/internal/weaver/fakeweaver"
 )
 
 func TestIntegration_RunLifecycle(t *testing.T) {
@@ -421,6 +422,7 @@ func TestIntegration_RunDuration(t *testing.T) {
 }
 
 func TestMain(m *testing.M) {
+	fakeweaver.MaybeMain() // lets this test binary stand in for Weaver in the weaver-check tests
 	code := m.Run()
 	os.Exit(code)
 }

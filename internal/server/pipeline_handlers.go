@@ -232,16 +232,28 @@ func (s *Server) handlePipelineExecute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	_, _, result, ok := s.executePipelineForRequest(w, r, pipelineYAML, runID, signal)
+	if !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+// executePipelineForRequest runs the submitted pipeline against a run's retained
+// payload through the selected engine and returns the run, the executed input
+// and the result, so a caller never needs a payload from the browser. It writes
+// the error response itself and reports false.
+func (s *Server) executePipelineForRequest(w http.ResponseWriter, r *http.Request, pipelineYAML, runID, signal string) (*Run, json.RawMessage, *ottl.PipelineResult, bool) {
 	run := s.store.Get(runID)
 	if run == nil {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "run not found: " + runID})
-		return
+		return nil, nil, nil, false
 	}
 
 	eng, err := s.resolveEngine(r, "")
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
+		return nil, nil, nil, false
 	}
 
 	// Resolve signal from collector config when omitted and only one signal has stages.
@@ -257,27 +269,26 @@ func (s *Server) handlePipelineExecute(w http.ResponseWriter, r *http.Request) {
 	pipeline, err := enginePipelineForRequest(r.Context(), eng, pipelineYAML, signal)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
+		return nil, nil, nil, false
 	}
 
 	if err := pipeline.Validate(); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
+		return nil, nil, nil, false
 	}
 
 	data, err := runPayloadForSignal(run, signal)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		return
+		return nil, nil, nil, false
 	}
 
 	result, err := eng.ExecutePipelineForSignal(r.Context(), data, *pipeline, signal)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
-		return
+		return nil, nil, nil, false
 	}
-
-	writeJSON(w, http.StatusOK, result)
+	return run, data, result, true
 }
 
 func runPayloadForSignal(run *Run, signal string) (json.RawMessage, error) {

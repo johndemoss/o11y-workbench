@@ -30,6 +30,7 @@ Do not load these unless the task matches. In chat, attach with `@path`.
 | Naming UI in prompts                      | `docs/agents/pages.md`                         |
 | Generator unification (shape vs evidence knobs) | `docs/generator-unification-adr.md` |
 | Bumping OTel collector / OTTL / image pins | `docs/otel-version-support.md`                 |
+| Provisioning or changing the Weaver semantic-convention check | `docs/weaver-check.md`        |
 | Adding/checking HTTP routes               | `internal/server/server.go` (`registerRoutes`) |
 | Generator ADR / no strategy pattern       | `internal/gen/generator.go`                    |
 | Human overview                            | `README.md`                                    |

@@ -33,6 +33,12 @@ cd pipeline-ui && npm run dev
 
 Vite proxies `/api/*` to the fixed target `http://127.0.0.1:18080` (`pipeline-ui/vite.config.ts`); run the Go server on that address for HMR. Production-style: `./scripts/serve.sh`. Host port defaults to **18080** so it does not clash with other listeners on `:8080`.
 
+## Weaver check
+
+- The Pipeline Prototyper's **Check with Weaver** runs `weaver registry live-check` from `O11Y_WEAVER_BIN` against the registry at `O11Y_WEAVER_REGISTRY=<version>=</abs/path>`. Both come from the environment; nothing is downloaded. `versions/otel.env` pins `OTEL_WEAVER_VERSION` / `OTEL_SEMCONV_VERSION`, and a mismatch leaves the check unavailable. See `docs/weaver-check.md`.
+- Without those variables the server starts normally and the card reports `unavailable`; CI and the container image have no Weaver. Unit tests use the fake Weaver in `internal/weaver/fakeweaver` (the test binary re-executed with `O11Y_FAKE_WEAVER=1`); the live test skips unless `O11Y_TEST_WEAVER_BIN` / `O11Y_TEST_WEAVER_REGISTRY` are set.
+- Each check is one short-lived Weaver process per side on ephemeral loopback ports, drained stderr, bounded report, SIGTERM → SIGKILL on error, timeout and `Close`. Keep it that way: never pass `--quiet` (it hides the port lines), never add `--emit-otlp-logs`, policies or a registry URL.
+
 ## Docker / compose / remotetap
 
 - Fixed `container_name` values (`otel-collector-remotetap`, `o11y-workbench-web`, `demo-sender`, `remotetap-demo-sender`, `otel-desktop-viewer`) are global. Compose project names differ by worktree directory, so `compose down` in one checkout does **not** remove containers started from another. `make clean` / `make clean-remotetap` and `make dev-remotetap` call `reclaim-named-containers` (`podman/docker rm -f`) for those names.

@@ -1,0 +1,156 @@
+{
+ "samples": [
+  {
+   "resource": {
+    "attributes": [
+     {
+      "name": "service.name",
+      "value": "fixture-service",
+      "type": "string",
+      "live_check_result": {
+       "all_advice": [],
+       "highest_advice_level": null
+      }
+     }
+    ],
+    "live_check_result": {
+     "all_advice": [],
+     "highest_advice_level": null
+    }
+   }
+  },
+  {
+   "instrumentation_scope": {
+    "name": "fixture-scope",
+    "version": "1.0.0",
+    "schema_url": null,
+    "attributes": [],
+    "dropped_attributes_count": 0,
+    "live_check_result": {
+     "all_advice": [],
+     "highest_advice_level": null
+    }
+   }
+  },
+  {
+   "span": {
+    "name": "span-to-add",
+    "kind": "internal",
+    "status": null,
+    "attributes": [],
+    "span_events": [],
+    "span_links": [],
+    "live_check_result": {
+     "all_advice": [],
+     "highest_advice_level": null
+    },
+    "trace_id": "4f2e8c3a1b7d9e5f6a0c2d8e4b6f1a3c",
+    "span_id": "1010101010101010",
+    "start_time": "2024-01-15T10:00:00+00:00",
+    "end_time": "2024-01-15T10:00:01+00:00"
+   }
+  },
+  {
+   "span": {
+    "name": "span-to-remove",
+    "kind": "internal",
+    "status": null,
+    "attributes": [],
+    "span_events": [],
+    "span_links": [],
+    "live_check_result": {
+     "all_advice": [],
+     "highest_advice_level": null
+    },
+    "trace_id": "4f2e8c3a1b7d9e5f6a0c2d8e4b6f1a3c",
+    "span_id": "2020202020202020",
+    "start_time": "2024-01-15T10:00:00+00:00",
+    "end_time": "2024-01-15T10:00:01+00:00"
+   }
+  },
+  {
+   "span": {
+    "name": "span-to-modify",
+    "kind": "internal",
+    "status": null,
+    "attributes": [
+     {
+      "name": "attr1",
+      "value": "original",
+      "type": "string",
+      "live_check_result": {
+       "all_advice": [
+        {
+         "type": "PolicyFinding",
+         "id": "missing_attribute",
+         "context": {
+          "attribute_key": "attr1"
+         },
+         "message": "Attribute 'attr1' does not exist in the registry.",
+         "level": "violation",
+         "signal_type": "span",
+         "signal_name": "span-to-modify"
+        },
+        {
+         "type": "PolicyFinding",
+         "id": "missing_namespace",
+         "context": {
+          "attribute_key": "attr1"
+         },
+         "message": "Attribute key 'attr1' must include a namespace (e.g. '{namespace}.{attribute_key}')",
+         "level": "improvement",
+         "signal_type": "span",
+         "signal_name": "span-to-modify"
+        }
+       ],
+       "highest_advice_level": "violation"
+      }
+     }
+    ],
+    "span_events": [],
+    "span_links": [],
+    "live_check_result": {
+     "all_advice": [],
+     "highest_advice_level": null
+    },
+    "trace_id": "4f2e8c3a1b7d9e5f6a0c2d8e4b6f1a3c",
+    "span_id": "3030303030303030",
+    "start_time": "2024-01-15T10:00:00+00:00",
+    "end_time": "2024-01-15T10:00:01+00:00"
+   }
+  }
+ ],
+ "statistics": {
+  "total_entities": 7,
+  "total_entities_by_type": {
+   "resource": 1,
+   "instrumentation_scope": 1,
+   "attribute": 2,
+   "span": 3
+  },
+  "total_advisories": 2,
+  "advice_level_counts": {
+   "violation": 1,
+   "improvement": 1
+  },
+  "highest_advice_level_counts": {
+   "violation": 1
+  },
+  "no_advice_count": 6,
+  "advice_type_counts": {
+   "missing_attribute": 1,
+   "missing_namespace": 1
+  },
+  "advice_message_counts": {
+   "Attribute 'attr1' does not exist in the registry.": 1,
+   "Attribute key 'attr1' must include a namespace (e.g. '{namespace}.{attribute_key}')": 1
+  },
+  "seen_non_registry_attributes": {
+   "attr1": 1
+  },
+  "seen_non_registry_metrics": {},
+  "seen_non_registry_events": {},
+  "registry_coverage": 0.001261034,
+  "matchers": []
+ }
+}
