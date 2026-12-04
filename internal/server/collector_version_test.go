@@ -74,7 +74,7 @@ processors:
 `
 	req := httptest.NewRequest(
 		http.MethodPost,
-		"/api/ottl/pipeline/validate?collector_version=0.165.0",
+		"/api/ottl/pipeline/validate?collector_version=0.166.0",
 		bytes.NewBufferString(pipelineYAML),
 	)
 	req.Header.Set("Content-Type", "application/x-yaml")
@@ -164,7 +164,7 @@ func TestServerClose_RunsEngineStops(t *testing.T) {
 
 func TestNew_CloseStopsConfiguredWorkers(t *testing.T) {
 	requireWorkers := os.Getenv("O11Y_REQUIRE_WORKERS") == "1"
-	for _, version := range []string{"0.163.0", "0.164.0"} {
+	for _, version := range []string{"0.164.0", "0.165.0"} {
 		t.Run(version, func(t *testing.T) {
 			bin := filepath.Join("..", "..", "bin", "ottl-worker-"+version)
 			if _, err := os.Stat(bin); err != nil {

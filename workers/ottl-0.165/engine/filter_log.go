@@ -70,7 +70,7 @@ func FilterLogRecords(ctx context.Context, logs plog.Logs, conditions []string, 
 	}
 
 	parser, err := ottllog.NewParser(
-		ParserFunctions[*ottllog.TransformContext](),
+		parserFunctions[*ottllog.TransformContext](),
 		settings,
 	)
 	if err != nil {

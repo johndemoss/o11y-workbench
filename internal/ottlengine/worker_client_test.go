@@ -135,7 +135,7 @@ func TestWorkerClientExecutePipelineForSignal_Logs(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	c := NewWorkerClient("0.163.0", "1.69.0", srv.URL)
+	c := NewWorkerClient("0.165.0", "1.71.0", srv.URL)
 	res, err := c.ExecutePipelineForSignal(context.Background(), json.RawMessage(`{"resourceLogs":[]}`), ottl.Pipeline{}, "logs")
 	if err != nil {
 		t.Fatalf("ExecutePipelineForSignal: %v", err)
@@ -166,7 +166,7 @@ func TestWorkerClientExecutePipelineForSignal_TracesOmitsSignal(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	c := NewWorkerClient("0.163.0", "1.69.0", srv.URL)
+	c := NewWorkerClient("0.165.0", "1.71.0", srv.URL)
 	if _, err := c.ExecutePipelineForSignal(context.Background(), json.RawMessage(`{}`), ottl.Pipeline{}, ""); err != nil {
 		t.Fatalf("ExecutePipelineForSignal: %v", err)
 	}
@@ -185,7 +185,7 @@ func TestWorkerClientExecutePipelineForSignal_UnsupportedPropagates(t *testing.T
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	c := NewWorkerClient("0.163.0", "1.69.0", srv.URL)
+	c := NewWorkerClient("0.165.0", "1.71.0", srv.URL)
 	_, err := c.ExecutePipelineForSignal(context.Background(), json.RawMessage(`{}`), ottl.Pipeline{}, "profiles")
 	if err == nil {
 		t.Fatal("expected error")
@@ -218,7 +218,7 @@ func TestWorkerClientTraceCount(t *testing.T) {
 		_, _ = w.Write([]byte(`{"data":{},"span_count":3}`))
 	}))
 	defer srv.Close()
-	_, count, err := NewWorkerClient("0.163.0", "1.69.0", srv.URL).TransformTraces(context.Background(), json.RawMessage(`{}`), nil)
+	_, count, err := NewWorkerClient("0.165.0", "1.71.0", srv.URL).TransformTraces(context.Background(), json.RawMessage(`{}`), nil)
 	if err != nil || count != 3 {
 		t.Fatalf("count=%d err=%v", count, err)
 	}
@@ -239,7 +239,7 @@ func TestWorkerClientCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	result := make(chan error, 1)
 	go func() {
-		_, _, err := NewWorkerClient("0.163.0", "1.69.0", srv.URL).TransformTraces(ctx, json.RawMessage(`{}`), nil)
+		_, _, err := NewWorkerClient("0.165.0", "1.71.0", srv.URL).TransformTraces(ctx, json.RawMessage(`{}`), nil)
 		result <- err
 	}()
 	<-started

@@ -212,7 +212,7 @@ runs report their routing in the API.
 
 The **OTTL Prototyper** is a browser-based sandbox for writing and testing [OpenTelemetry Transformation Language](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/pkg/ottl) statements — no collector setup required.
 
-OTTL execution supports Collector Contrib `0.165.0` (in-process default), `0.164.0`, and `0.163.0` (versioned workers). The Pipeline Prototyper selects available trains via `collector_version`; `./scripts/serve.sh` builds the workers and sets `O11Y_OTTL_WORKERS` from `versions/otel.env`. See the [version support policy](docs/otel-version-support.md) for module pins and upgrade steps.
+OTTL execution supports Collector Contrib `0.166.0` (in-process default), `0.165.0`, and `0.164.0` (versioned workers). The Pipeline Prototyper selects available trains via `collector_version`; `./scripts/serve.sh` builds the workers and sets `O11Y_OTTL_WORKERS` from `versions/otel.env`. See the [version support policy](docs/otel-version-support.md) for module pins and upgrade steps.
 
 ### Transform Mode
 

@@ -89,7 +89,7 @@ func TransformLogs(ctx context.Context, logs plog.Logs, statements []string, err
 	}
 
 	parser, err := ottllog.NewParser(
-		ParserFunctions[*ottllog.TransformContext](),
+		parserFunctions[*ottllog.TransformContext](),
 		settings,
 	)
 	if err != nil {
@@ -225,7 +225,7 @@ func runLogRecordStatementGroup(
 		parserOpts = append(parserOpts, ottllog.EnablePathContextNames())
 	}
 
-	parser, err := ottllog.NewParser(ParserFunctions[*ottllog.TransformContext](), settings, parserOpts...)
+	parser, err := ottllog.NewParser(parserFunctions[*ottllog.TransformContext](), settings, parserOpts...)
 	if err != nil {
 		return 0, fmt.Errorf("create OTTL log parser: %w", err)
 	}
@@ -301,7 +301,7 @@ func runLogScopeStatementGroup(
 	mode collectorottl.ErrorMode,
 	errorMode ErrorMode,
 ) (int, error) {
-	parser, err := ottlscope.NewParser(ParserFunctions[*ottlscope.TransformContext](), settings)
+	parser, err := ottlscope.NewParser(parserFunctions[*ottlscope.TransformContext](), settings)
 	if err != nil {
 		return 0, fmt.Errorf("create OTTL scope parser: %w", err)
 	}
@@ -374,7 +374,7 @@ func runLogResourceStatementGroup(
 	mode collectorottl.ErrorMode,
 	errorMode ErrorMode,
 ) (int, error) {
-	parser, err := ottlresource.NewParser(ParserFunctions[*ottlresource.TransformContext](), settings)
+	parser, err := ottlresource.NewParser(parserFunctions[*ottlresource.TransformContext](), settings)
 	if err != nil {
 		return 0, fmt.Errorf("create OTTL resource parser: %w", err)
 	}

@@ -234,7 +234,7 @@ func executeTraceSpanGroup(
 	errorMode ErrorMode,
 ) error {
 	parser, err := ottlspan.NewParser(
-		ParserFunctions[*ottlspan.TransformContext](),
+		parserFunctions[*ottlspan.TransformContext](),
 		settings,
 	)
 	if err != nil {
@@ -250,7 +250,7 @@ func executeTraceSpanGroup(
 		// Collector group statements normally use implicit paths, but a fully
 		// qualified `span.attributes[...]` group needs path context names.
 		qualified, qerr := ottlspan.NewParser(
-			ParserFunctions[*ottlspan.TransformContext](),
+			parserFunctions[*ottlspan.TransformContext](),
 			settings,
 			ottlspan.EnablePathContextNames(),
 		)
@@ -338,7 +338,7 @@ func executeTraceScopeGroup(
 	errorMode ErrorMode,
 ) error {
 	parser, err := ottlscope.NewParser(
-		ParserFunctions[*ottlscope.TransformContext](),
+		parserFunctions[*ottlscope.TransformContext](),
 		settings,
 	)
 	if err != nil {
@@ -420,7 +420,7 @@ func executeTraceResourceGroup(
 	errorMode ErrorMode,
 ) error {
 	parser, err := ottlresource.NewParser(
-		ParserFunctions[*ottlresource.TransformContext](),
+		parserFunctions[*ottlresource.TransformContext](),
 		settings,
 	)
 	if err != nil {

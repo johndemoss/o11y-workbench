@@ -75,7 +75,7 @@ func FilterMetricDataPoints(ctx context.Context, metrics pmetric.Metrics, condit
 	}
 
 	parser, err := ottldatapoint.NewParser(
-		ParserFunctions[*ottldatapoint.TransformContext](),
+		parserFunctions[*ottldatapoint.TransformContext](),
 		settings,
 	)
 	if err != nil {

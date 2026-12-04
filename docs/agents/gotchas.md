@@ -15,8 +15,8 @@ Load this before serving, Docker, or `pipeline-ui` rebuilds.
 
 ## OTTL collector versions (three trains)
 
-- In-process default OTTL train is pinned by `go.mod` / `internal/ottlengine.DefaultContribVersion` (currently **0.165.0**, `pkg/ottl v1.4.1`).
-- Previous trains **0.164.0** and **0.163.0** run as worker subprocesses under `workers/ottl-<ver>/`, built to `bin/ottl-worker-<ver>` via `make ottl-workers`.
+- In-process default OTTL train is pinned by `go.mod` / `internal/ottlengine.DefaultContribVersion` (currently **0.166.0**, `pkg/ottl v1.5.0`).
+- Previous trains **0.165.0** and **0.164.0** run as worker subprocesses under `workers/ottl-<ver>/`, built to `bin/ottl-worker-<ver>` via `make ottl-workers`.
 - Pin file: `versions/otel.env` (`OTEL_OTTL_DEFAULT_VERSION`, `OTEL_OTTL_WORKER_VERSIONS`). `serve.sh` sources it and exports `O11Y_OTTL_WORKERS=ver=path,...` unless already set.
 - `Dockerfile.web` builds both workers into the image and sets `O11Y_OTTL_WORKERS` for compose.
 - Pipeline UI picker hits `GET /api/collector-versions`. Version-sensitive OTTL calls pass `?collector_version=` (validate / execute / import-config). Export/diff/graph helpers stay version-agnostic. See `docs/otel-version-support.md` for the train/module version distinction.

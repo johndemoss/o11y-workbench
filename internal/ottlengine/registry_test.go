@@ -86,11 +86,11 @@ func TestRegistryRegister(t *testing.T) {
 }
 
 func TestParseWorkerBindings(t *testing.T) {
-	b, err := parseWorkerBindings("0.164.0=/tmp/w,0.163.0=/bin/x")
+	b, err := parseWorkerBindings("0.165.0=/tmp/w,0.164.0=/bin/x")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(b) != 2 || b[0].Version != "0.164.0" || b[0].Path != "/tmp/w" {
+	if len(b) != 2 || b[0].Version != "0.165.0" || b[0].Path != "/tmp/w" {
 		t.Fatalf("unexpected bindings: %+v", b)
 	}
 	if _, err := parseWorkerBindings("bad"); err == nil {
@@ -99,14 +99,14 @@ func TestParseWorkerBindings(t *testing.T) {
 }
 
 func TestContribToStable(t *testing.T) {
+	if got := contribToStable("0.166.0"); got != "1.72.0" {
+		t.Fatalf("contribToStable(0.166.0) = %q, want 1.72.0", got)
+	}
 	if got := contribToStable("0.165.0"); got != "1.71.0" {
 		t.Fatalf("contribToStable(0.165.0) = %q, want 1.71.0", got)
 	}
 	if got := contribToStable("0.164.0"); got != "1.70.0" {
 		t.Fatalf("contribToStable(0.164.0) = %q, want 1.70.0", got)
-	}
-	if got := contribToStable("0.163.0"); got != "1.69.0" {
-		t.Fatalf("contribToStable(0.163.0) = %q, want 1.69.0", got)
 	}
 }
 
@@ -180,12 +180,12 @@ func TestLocalValidatePipelineGroupConditionContext(t *testing.T) {
 
 func TestRegistryWithdrawsExitedWorker(t *testing.T) {
 	done := make(chan struct{})
-	client := NewWorkerClient("0.163.0", "1.69.0", "http://127.0.0.1:1")
+	client := NewWorkerClient("0.165.0", "1.71.0", "http://127.0.0.1:1")
 	client.done = done
 	r := NewRegistry(DefaultContribVersion, &LocalEngine{})
-	r.Register("0.163.0", client)
+	r.Register("0.165.0", client)
 	close(done)
-	if _, err := r.Get("0.163.0"); err == nil {
+	if _, err := r.Get("0.165.0"); err == nil {
 		t.Fatal("dead worker still resolves")
 	}
 	if len(r.List()) != 1 {

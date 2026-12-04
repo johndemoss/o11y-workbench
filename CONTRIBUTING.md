@@ -76,7 +76,7 @@ For container fixtures, `make dev-remotetap` starts the collector, workbench,
 and demo sender without OTel Desktop Viewer. `make dev` opts into the pinned
 upstream viewer image and demo sender; no local viewer binary is downloaded.
 
-`go test ./...` alone omits both `workers/ottl-0.163` and `workers/ottl-0.164`;
+`go test ./...` alone omits both `workers/ottl-0.164` and `workers/ottl-0.165`;
 use `./scripts/check-go.sh` to check all three Go modules.
 
 ### Source-only versus distributable web builds

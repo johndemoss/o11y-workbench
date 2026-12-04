@@ -12,12 +12,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/johndemoss/o11y-workbench/workers/ottl-0.163/engine"
+	"github.com/johndemoss/o11y-workbench/workers/ottl-0.165/engine"
 )
 
 const (
-	contribVersion = "0.163.0"
-	stableVersion  = "1.69.0"
+	contribVersion = "0.165.0"
+	stableVersion  = "1.71.0"
 )
 
 func main() {
@@ -28,8 +28,8 @@ func main() {
 		go func() { _, _ = io.Copy(io.Discard, os.Stdin); os.Exit(0) }()
 	}
 
-	if err := engine.EnableOTTLLambdaGate(); err != nil {
-		log.Fatalf("enable OTTL lambda gate: %v", err)
+	if err := engine.EnableOTTLLambdaFunctions(); err != nil {
+		log.Fatalf("enable ottl.functions.enableLambda: %v", err)
 	}
 
 	ln, err := net.Listen("tcp", *listen)

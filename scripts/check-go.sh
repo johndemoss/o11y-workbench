@@ -23,7 +23,7 @@ if [[ -n "$unformatted" ]]; then
   printf 'Run gofmt on:\n%s\n' "$unformatted" >&2
   exit 1
 fi
-for module in . workers/ottl-0.163 workers/ottl-0.164; do
+for module in . workers/ottl-0.164 workers/ottl-0.165; do
   echo "==> Checking Go module: $module"
   (
     cd "$module"

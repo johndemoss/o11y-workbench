@@ -138,19 +138,19 @@ func validateGroupConditions(group ContextStatements, signals Signals) ValidateR
 	var err error
 	switch kind {
 	case "scope":
-		parser, parseErr := ottlscope.NewParser(ParserFunctions[*ottlscope.TransformContext](), settings)
+		parser, parseErr := ottlscope.NewParser(parserFunctions[*ottlscope.TransformContext](), settings)
 		err = parseErr
 		if err == nil {
 			_, err = parser.ParseConditions(group.Conditions)
 		}
 	case "resource":
-		parser, parseErr := ottlresource.NewParser(ParserFunctions[*ottlresource.TransformContext](), settings)
+		parser, parseErr := ottlresource.NewParser(parserFunctions[*ottlresource.TransformContext](), settings)
 		err = parseErr
 		if err == nil {
 			_, err = parser.ParseConditions(group.Conditions)
 		}
 	case "metric":
-		parser, parseErr := ottlmetric.NewParser(ParserFunctions[*ottlmetric.TransformContext](), settings)
+		parser, parseErr := ottlmetric.NewParser(parserFunctions[*ottlmetric.TransformContext](), settings)
 		err = parseErr
 		if err == nil {
 			_, err = parser.ParseConditions(group.Conditions)

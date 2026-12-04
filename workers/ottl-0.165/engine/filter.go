@@ -63,7 +63,7 @@ func validateConditionsParse(conditions []string, signals Signals, qualifiedSpan
 			switch sig {
 			case "traces":
 				p, err := ottlspan.NewParser(
-					ParserFunctions[*ottlspan.TransformContext](),
+					parserFunctions[*ottlspan.TransformContext](),
 					settings,
 				)
 				if err != nil {
@@ -71,7 +71,7 @@ func validateConditionsParse(conditions []string, signals Signals, qualifiedSpan
 				}
 				var qualifiedParse func(string) error
 				if qualifiedSpan {
-					qualified, err := ottlspan.NewParser(ParserFunctions[*ottlspan.TransformContext](), settings, ottlspan.EnablePathContextNames())
+					qualified, err := ottlspan.NewParser(parserFunctions[*ottlspan.TransformContext](), settings, ottlspan.EnablePathContextNames())
 					if err != nil {
 						return nil, fmt.Errorf("create qualified span parser: %w", err)
 					}
@@ -92,7 +92,7 @@ func validateConditionsParse(conditions []string, signals Signals, qualifiedSpan
 				})
 			case "logs":
 				p, err := ottllog.NewParser(
-					ParserFunctions[*ottllog.TransformContext](),
+					parserFunctions[*ottllog.TransformContext](),
 					settings,
 				)
 				if err != nil {
@@ -107,7 +107,7 @@ func validateConditionsParse(conditions []string, signals Signals, qualifiedSpan
 				})
 			case "metrics":
 				p, err := ottldatapoint.NewParser(
-					ParserFunctions[*ottldatapoint.TransformContext](),
+					parserFunctions[*ottldatapoint.TransformContext](),
 					settings,
 				)
 				if err != nil {
@@ -335,7 +335,7 @@ func FilterSpans(ctx context.Context, traces ptrace.Traces, conditions []string,
 	}
 
 	parser, err := ottlspan.NewParser(
-		ParserFunctions[*ottlspan.TransformContext](),
+		parserFunctions[*ottlspan.TransformContext](),
 		settings,
 	)
 	if err != nil {

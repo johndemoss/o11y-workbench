@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/johndemoss/o11y-workbench/workers/ottl-0.163/engine"
+	"github.com/johndemoss/o11y-workbench/workers/ottl-0.165/engine"
 )
 
 func TestHandlePipelineExecute_LogFilter(t *testing.T) {
