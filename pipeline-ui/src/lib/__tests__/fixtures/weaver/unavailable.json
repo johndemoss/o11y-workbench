@@ -1,0 +1,19 @@
+{
+ "signal": "traces",
+ "checked": {
+  "input_total": 3,
+  "input_checked": 0,
+  "output_total": 0,
+  "output_checked": 0
+ },
+ "levels": {
+  "before": {},
+  "after": {}
+ },
+ "introduced": [],
+ "resolved": [],
+ "unchanged": [],
+ "status": "unavailable",
+ "message": "Weaver check is not provisioned on this server. Set O11Y_WEAVER_BIN to the Weaver binary and O11Y_WEAVER_REGISTRY to \"<version>=</path/to/registry/model>\" to enable it.",
+ "duration_ms": 0
+}

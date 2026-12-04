@@ -13,6 +13,7 @@
   import QuickTab from './lib/QuickTab.svelte'
   import { exportPipelinesToYaml, exportPipelinesToYamlLocal, downloadYaml } from './lib/export-yaml'
   import { withCollectorVersion } from './lib/collector-version'
+  import { requestWeaverCheck, type WeaverCheckState } from './lib/weaver-check'
   import { defaultPipeline, normalizePipelines } from './lib/pipeline-defaults'
   import { dump } from 'js-yaml'
   import { tick } from 'svelte'
@@ -64,6 +65,9 @@
   /** Run/signal identity captured at last successful execute. */
   let executedRunId = $state<string | null>(null)
   let executedSignal = $state<SignalType | null>(null)
+  /** Check with Weaver card for the last successful execute; every new Execute clears it. */
+  let weaverCheck: WeaverCheckState | null = $state(null)
+  let weaverGeneration = 0
   let selections = $state<Record<'quick' | 'pipeline' | 'graph', { runId: string; signal: SignalType }>>({
     quick: { runId: '', signal: 'traces' },
     graph: { runId: '', signal: 'traces' },
@@ -141,6 +145,23 @@
     result = null
     resultError = undefined
     executedYaml = null
+    clearWeaverCheck()
+  }
+
+  function clearWeaverCheck() {
+    weaverCheck = null
+    weaverGeneration++
+  }
+
+  /** Re-runs the executed pipeline and diffs Weaver's findings on its final output. */
+  async function checkWithWeaver() {
+    if (executedYaml === null || executedRunId === null || executedSignal === null) return
+    const generation = ++weaverGeneration
+    weaverCheck = { phase: 'running' }
+    const outcome = await requestWeaverCheck(executedRunId, executedSignal, executedYaml)
+    // A new Execute or a newer check owns the card now; drop the late response.
+    if (generation !== weaverGeneration) return
+    weaverCheck = outcome
   }
 
   function handleResultStageSelect(stageId: string | null) {
@@ -262,6 +283,7 @@
     if (source !== 'quick') selectedSignal = sig
   }
   function handleExecuteResult(r: PipelineResult | null, err?: string, _runId?: string, originalPayload?: unknown, submittedYaml?: string, submittedSignal?: SignalType, source: 'quick' | 'pipeline' | 'graph' = activeTab) {
+    clearWeaverCheck()
     result = r
     resultError = err
     if (!r) {
@@ -481,6 +503,8 @@
               stale={resultsStale}
               selectedStageId={selectedResultStageId}
               onSelectStage={handleResultStageSelect}
+              {weaverCheck}
+              onCheckWithWeaver={checkWithWeaver}
             />
           </section>
         </div>
@@ -563,7 +587,7 @@
     <section class="execution-section"><h2>Execute</h2><RunSelector {pipelineYaml} bind:signal={selectedSignal} onresult={(r, e, id, payload, yaml, signal) => handleExecuteResult(r, e, id, payload, yaml, signal, 'pipeline')} onrunselect={(id, payload, signal) => handleRunSelect('pipeline', id, payload, signal)} /></section>
   {/if}
   {#if activeTab !== 'graph'}
-    <section class="results-section"><h2>Results</h2><ResultsView {result} {executedRunId} error={resultError} {originalData} stale={resultsStale} signal={resultSignal} /></section>
+    <section class="results-section"><h2>Results</h2><ResultsView {result} {executedRunId} error={resultError} {originalData} stale={resultsStale} signal={resultSignal} {weaverCheck} onCheckWithWeaver={checkWithWeaver} /></section>
   {/if}
   {#if showImport}
     <div

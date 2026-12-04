@@ -14,6 +14,7 @@ import (
 
 	"github.com/johndemoss/o11y-workbench/internal/ottl"
 	"github.com/johndemoss/o11y-workbench/internal/ottlengine"
+	"github.com/johndemoss/o11y-workbench/internal/weaver"
 )
 
 //go:embed web
@@ -35,19 +36,21 @@ type Server struct {
 	remotetap       *RemotetapManager
 	engines         *ottlengine.Registry
 	engineStops     []func() error
+	weaver          *weaver.Checker
 }
 
 type serverConfig struct {
 	addr            string
 	pipelineEnabled bool
 	allowedHosts    []string
+	weaver          weaver.Config
 }
 
 func New(addr string, pipelineEnabled bool, allowedHosts []string) (*Server, error) {
 	if _, err := buildHostPolicy(addr, allowedHosts); err != nil {
 		return nil, fmt.Errorf("host configuration: %w", err)
 	}
-	return newServer(serverConfig{addr: addr, pipelineEnabled: pipelineEnabled, allowedHosts: allowedHosts})
+	return newServer(serverConfig{addr: addr, pipelineEnabled: pipelineEnabled, allowedHosts: allowedHosts, weaver: weaver.ConfigFromEnv()})
 }
 
 func newServer(cfg serverConfig) (*Server, error) {
@@ -72,6 +75,7 @@ func newServer(cfg serverConfig) (*Server, error) {
 		remotetap:       NewRemotetapManager(store),
 		engines:         engines,
 		engineStops:     stops,
+		weaver:          weaver.NewChecker(cfg.weaver),
 	}
 	if err := s.registerRoutes(); err != nil {
 		_ = s.Close()
@@ -108,6 +112,7 @@ func (s *Server) registerRoutes() error {
 	if s.pipelineEnabled {
 		s.mux.HandleFunc("POST /api/ottl/pipeline/validate", s.handlePipelineValidate)
 		s.mux.HandleFunc("POST /api/ottl/pipeline/execute", s.handlePipelineExecute)
+		s.mux.HandleFunc("POST /api/ottl/pipeline/weaver-check", s.handlePipelineWeaverCheck)
 		s.mux.HandleFunc("POST /api/ottl/pipeline/import-config", s.handlePipelineImport)
 		s.mux.HandleFunc("POST /api/ottl/pipeline/export", s.handlePipelineExport)
 		s.mux.HandleFunc("POST /api/ottl/pipeline/diff", s.handlePipelineDiff)
@@ -147,8 +152,9 @@ func (s *Server) registerRoutes() error {
 
 func (s *Server) Store() *RunStore { return s.store }
 
-// Close cancels/joins generated runs and TAP capture, then stops OTTL workers.
-// All concurrent callers join the same close. Use Shutdown to stop HTTP admission as well.
+// Close cancels/joins generated runs and TAP capture, then stops OTTL workers and
+// any Weaver check in flight. All concurrent callers join the same close. Use
+// Shutdown to stop HTTP admission as well.
 func (s *Server) Close() error {
 	if s == nil {
 		return nil
@@ -166,6 +172,9 @@ func (s *Server) Close() error {
 					s.closeErr = err
 				}
 			}
+		}
+		if s.weaver != nil {
+			_ = s.weaver.Close()
 		}
 	})
 	return s.closeErr

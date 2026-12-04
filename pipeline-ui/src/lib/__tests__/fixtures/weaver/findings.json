@@ -1,0 +1,111 @@
+{
+ "checked": {
+  "input_checked": 3,
+  "input_total": 3,
+  "output_checked": 3,
+  "output_total": 3
+ },
+ "duration_ms": 11,
+ "introduced": [
+  {
+   "after": 3,
+   "before": 0,
+   "id": "deprecated",
+   "key": "db.system",
+   "kind": "span attribute",
+   "level": "violation",
+   "message": "Attribute 'db.system' is deprecated; reason = 'uncategorized', note = 'Replaced by `db.system.name`.'."
+  },
+  {
+   "after": 3,
+   "before": 0,
+   "id": "deprecated",
+   "key": "http.status_code",
+   "kind": "span attribute",
+   "level": "violation",
+   "message": "Attribute 'http.status_code' is deprecated; reason = 'uncategorized', note = 'Replaced by `http.response.status_code`.'."
+  },
+  {
+   "after": 3,
+   "before": 0,
+   "id": "type_mismatch",
+   "key": "http.status_code",
+   "kind": "span attribute",
+   "level": "violation",
+   "message": "Attribute 'http.status_code' has type 'string'. Type should be 'int'."
+  },
+  {
+   "after": 3,
+   "before": 0,
+   "id": "type_mismatch",
+   "key": "server.port",
+   "kind": "span attribute",
+   "level": "violation",
+   "message": "Attribute 'server.port' has type 'string'. Type should be 'int'."
+  },
+  {
+   "after": 3,
+   "before": 0,
+   "id": "not_stable",
+   "key": "db.system",
+   "kind": "span attribute",
+   "level": "improvement",
+   "message": "Attribute 'db.system' is not stable; stability = release_candidate."
+  },
+  {
+   "after": 3,
+   "before": 0,
+   "id": "not_stable",
+   "key": "http.status_code",
+   "kind": "span attribute",
+   "level": "improvement",
+   "message": "Attribute 'http.status_code' is not stable; stability = development."
+  },
+  {
+   "after": 3,
+   "before": 0,
+   "id": "undefined_enum_variant",
+   "key": "http.request.method",
+   "kind": "span attribute",
+   "level": "information",
+   "message": "Enum attribute 'http.request.method' has value 'FETCH' which is not documented.",
+   "value": "FETCH"
+  }
+ ],
+ "levels": {
+  "after": {
+   "improvement": 7,
+   "information": 3,
+   "violation": 13
+  },
+  "before": {
+   "improvement": 1,
+   "violation": 1
+  }
+ },
+ "registry": "semconv 1.30.0",
+ "resolved": [],
+ "signal": "traces",
+ "status": "findings",
+ "unchanged": [
+  {
+   "after": 1,
+   "before": 1,
+   "id": "missing_attribute",
+   "key": "attr1",
+   "kind": "span attribute",
+   "level": "violation",
+   "message": "Attribute 'attr1' does not exist in the registry."
+  },
+  {
+   "after": 1,
+   "before": 1,
+   "id": "missing_namespace",
+   "key": "attr1",
+   "kind": "span attribute",
+   "level": "improvement",
+   "message": "Attribute key 'attr1' must include a namespace (e.g. '{namespace}.{attribute_key}')"
+  }
+ ],
+ "weaver_version": "0.28.0"
+}

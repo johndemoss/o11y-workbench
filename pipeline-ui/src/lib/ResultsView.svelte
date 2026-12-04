@@ -6,7 +6,9 @@
     highlightJSON,
   } from './diff'
   import type { PipelineResult, StageDiff, SignalType } from './types'
+  import type { WeaverCheckState } from './weaver-check'
   import DiffPanel from './DiffPanel.svelte'
+  import WeaverFindings from './WeaverFindings.svelte'
 
   let {
     result,
@@ -17,6 +19,8 @@
     signal = 'traces',
     selectedStageId = null,
     onSelectStage,
+    weaverCheck = null,
+    onCheckWithWeaver,
   }: {
     result: PipelineResult | null
     error?: string
@@ -26,7 +30,12 @@
     signal?: SignalType
     selectedStageId?: string | null
     onSelectStage?: (stageId: string | null) => void
+    /** Owned by App; cleared by every new Execute. */
+    weaverCheck?: WeaverCheckState | null
+    onCheckWithWeaver?: () => void
   } = $props()
+
+  let weaverRunning = $derived(weaverCheck?.phase === 'running')
 
   let resultView: 'records' | 'payload' | 'final' = $state('records')
   let compareMode: 'split' | 'changes' = $state('changes')
@@ -456,14 +465,23 @@
       <div id="final-panel" role="tabpanel" aria-labelledby="view-final" data-od-id="final-result">
         <div class="comparison-bar">
           <h3>Final Result Data</h3>
-          {#if result.final_data !== undefined}
+          <div class="final-actions">
             <button
               type="button"
-              id="export-result"
-              data-od-id="export-final-result"
-              onclick={() => downloadJSON(result.final_data, 'pipeline-result.json')}
-            >Export JSON</button>
-          {/if}
+              id="check-with-weaver"
+              data-od-id="check-with-weaver"
+              onclick={onCheckWithWeaver}
+              disabled={weaverRunning || result.final_data === undefined}
+            >Check with Weaver</button>
+            {#if result.final_data !== undefined}
+              <button
+                type="button"
+                id="export-result"
+                data-od-id="export-final-result"
+                onclick={() => downloadJSON(result.final_data, 'pipeline-result.json')}
+              >Export JSON</button>
+            {/if}
+          </div>
         </div>
         {#if result.final_data === undefined}
           <div class="unavailable" role="status">
@@ -473,6 +491,9 @@
           <p class="record-label">
             Pipeline output · {result.final_span_count} {unit} · {result.stages.length} stages
           </p>
+          {#if weaverCheck}
+            <WeaverFindings check={weaverCheck} {signal} />
+          {/if}
           <pre class="code payload-code">{@html highlightJSON(formatJSON(result.final_data))}</pre>
         {/if}
       </div>
@@ -635,6 +656,16 @@
     margin: 0;
   }
   .comparison-bar .outcome { color: var(--color-text-secondary); font-size: 1rem; font-weight: 400; margin-bottom: 0.25rem; }
+  .final-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .final-actions button {
+    font-size: 12px;
+    min-height: 44px;
+    border-color: var(--control-border);
+  }
   .outcome .changed, .outcome .removed { font-size: 1.25rem; font-weight: 650; color: var(--color-text); }
   .outcome .removed { color: var(--removed-text); }
   .scope-control label { margin: 0; }

@@ -29,6 +29,7 @@ https://github.com/user-attachments/assets/11daae8b-9264-45f4-b803-7adb1b2e6ab2
 - **Rate-limited generation** — pace trace output to a target traces/second for load testing.
 - **OTTL Prototyper** — web-based sandbox to write, validate, and test OTTL transform and filter statements against generated telemetry, including experimental lambda expressions in supported collector trains.
 - **Pipeline Prototyper** — visual, multi-signal pipeline builder that mirrors the OTel Collector's processor model. Chain transform/filter stages with `error_mode` support and per-stage result inspection.
+- **Check with Weaver** — check a pipeline's final output against OpenTelemetry semantic conventions with a locally provisioned Weaver and see the findings the pipeline introduced, resolved and left unchanged.
 - **Web dashboard** — browser UI for interactive generation, run management, scenario management, trace import, and OTTL prototyping.
 - **Run lifecycle management** — start, stop, pause, and resume generation jobs with live progress tracking.
 - **Trace import** — upload existing OTLP JSON traces for inspection and OTTL experimentation.
@@ -198,6 +199,7 @@ runs report their routing in the API.
 | `POST` | `/api/ottl/filter-validate` | Validate OTTL filter conditions |
 | `POST` | `/api/ottl/pipeline/validate` | Validate a full pipeline definition |
 | `POST` | `/api/ottl/pipeline/execute` | Execute a pipeline against trace data |
+| `POST` | `/api/ottl/pipeline/weaver-check` | Check a pipeline's final output against semantic conventions with Weaver |
 | `POST` | `/api/ottl/pipeline/import-config` | Import OTel Collector config YAML |
 | `POST` | `/api/remotetap/connect` | Connect to a collector `remotetap` WebSocket endpoint |
 | `POST` | `/api/remotetap/disconnect` | Disconnect from the remote endpoint |
@@ -251,6 +253,7 @@ The **Pipeline Prototyper** is a visual pipeline builder (Svelte SPA) that mirro
 - **OTel Config import** — import existing `pipelines:` blocks from collector config YAML.
 - **Export to YAML** — download pipeline definitions as OTel-compatible config.
 - **Statement snippets** — built-in library of common OTTL transform/filter statements.
+- **Check with Weaver** — after executing a pipeline, check its final output and the executed input against a local semantic-convention registry and see which findings the pipeline introduced, resolved and left unchanged. Opt-in: set `O11Y_WEAVER_BIN` and `O11Y_WEAVER_REGISTRY` to a Weaver binary and a registry snapshot; nothing is downloaded. See [docs/weaver-check.md](docs/weaver-check.md).
 
 ### Architecture
 

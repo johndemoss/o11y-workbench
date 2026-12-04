@@ -5,6 +5,19 @@ here describe user-visible behavior rather than internal work.
 
 ## Unreleased
 
+### Added
+
+- **Check with Weaver** in the Pipeline Prototyper's Final result tab: after a
+  pipeline executes against a synthetic run, the final output and the executed
+  input are checked against a local OpenTelemetry semantic-convention registry
+  with the Weaver binary, and the card shows the findings the pipeline
+  introduced, resolved and left unchanged. The check is opt-in and local-only:
+  `O11Y_WEAVER_BIN` and `O11Y_WEAVER_REGISTRY` point at a Weaver binary and a
+  registry snapshot, nothing is downloaded, each check is a short-lived process
+  on loopback with deadlines and sample limits, and a Weaver failure never
+  hides the transformed output. Without provisioning the card says so. See
+  [docs/weaver-check.md](docs/weaver-check.md).
+
 ## [0.1.0-rc.1] - 2026-11-15
 
 ### Security
