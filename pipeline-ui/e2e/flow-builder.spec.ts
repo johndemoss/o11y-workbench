@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { addTransformStages, installGraphApiFallback, openGraphBuilder, tracesStageOrder } from './helpers'
+import { addTransformStages, hoverStageCard, installGraphApiFallback, openGraphBuilder, tracesStageOrder } from './helpers'
 
 test.describe('Flow builder graph edits', () => {
   test.beforeEach(async ({ page }) => {
@@ -13,6 +13,7 @@ test.describe('Flow builder graph edits', () => {
     expect(before).toHaveLength(3)
 
     const middle = page.locator('.svelte-flow__node-stage').nth(1)
+    await hoverStageCard(middle)
     await middle.getByRole('button', { name: 'Delete stage' }).click()
     await page.getByRole('button', { name: 'Yes' }).click()
 
@@ -24,10 +25,9 @@ test.describe('Flow builder graph edits', () => {
   test('move-right control reorders stages on the canvas', async ({ page }) => {
     await addTransformStages(page, 2)
     const before = await tracesStageOrder(page)
-    await page
-      .locator(`[data-id="${before[0]}"]`)
-      .getByRole('button', { name: 'Move stage right' })
-      .click()
+    const first = page.locator(`[data-id="${before[0]}"]`)
+    await hoverStageCard(first)
+    await first.getByRole('button', { name: 'Move stage right' }).click()
     await expect
       .poll(async () => tracesStageOrder(page))
       .toEqual([before[1], before[0]])
@@ -75,10 +75,9 @@ test.describe('Flow builder graph edits', () => {
     await addTransformStages(page, 2)
     const before = await tracesStageOrder(page)
 
-    await page
-      .locator(`[data-id="${before[0]}"]`)
-      .getByRole('button', { name: 'Move stage right' })
-      .click()
+    const first = page.locator(`[data-id="${before[0]}"]`)
+    await hoverStageCard(first)
+    await first.getByRole('button', { name: 'Move stage right' }).click()
 
     await expect(page.getByRole('alert').filter({ hasText: 'Could not update pipeline graph' })).toBeVisible()
     await expect.poll(async () => tracesStageOrder(page)).toEqual(before)
@@ -90,10 +89,9 @@ test.describe('Flow builder graph edits', () => {
 
     await page.route('**/api/ottl/pipeline/topological-sort', (route) => route.abort('failed'))
 
-    await page
-      .locator(`[data-id="${before[0]}"]`)
-      .getByRole('button', { name: 'Move stage right' })
-      .click()
+    const first = page.locator(`[data-id="${before[0]}"]`)
+    await hoverStageCard(first)
+    await first.getByRole('button', { name: 'Move stage right' }).click()
 
     await expect(page.getByRole('alert').filter({ hasText: 'Could not update pipeline graph' })).toBeVisible()
     await expect.poll(async () => tracesStageOrder(page)).toEqual(before)

@@ -32,7 +32,7 @@ test.describe('Swimlane flow layout', () => {
       })
     })
 
-    await page.getByRole('button', { name: 'Import', exact: true }).first().click()
+    await page.getByRole('button', { name: 'Import YAML', exact: true }).click()
     await page.locator('.config-import .import-btn').click()
 
     await expect(page.locator('[data-id="infra-traces-receiver-alpha"]')).toBeVisible()
@@ -56,9 +56,15 @@ test.describe('Swimlane flow layout', () => {
   })
 
   test('stage palette remains keyboard-accessible alongside the graph', async ({ page }) => {
-    await expect(page.locator('[data-od-id="stage-palette"]')).toBeVisible()
+    const palette = page.locator('[data-od-id="stage-palette"]')
+    await expect(palette).toBeVisible()
     await expect(page.getByRole('button', { name: 'Add Transform blank stage' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Add Filter blank stage' })).toBeVisible()
+    // The library's search sits behind its Favorites disclosure, which opens from the keyboard.
+    const favorites = palette.getByRole('button', { name: /Favorites/ })
+    await favorites.focus()
+    await favorites.press('Enter')
+    await expect(favorites).toHaveAttribute('aria-expanded', 'true')
     await expect(page.locator('[data-od-id="library-search"]')).toBeVisible()
   })
 })

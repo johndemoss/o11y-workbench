@@ -100,7 +100,7 @@ test.describe('Pipeline Prototyper', () => {
     await addStages(page, 1)
 
     const dialogPromise = page.waitForEvent('dialog')
-    await page.locator('.btn-primary').click()
+    await page.getByRole('button', { name: 'Validate', exact: true }).click()
     const dialog = await dialogPromise
     expect(dialog.message()).toContain('Pipeline is valid')
     await dialog.accept()
@@ -112,7 +112,7 @@ test.describe('Pipeline Prototyper', () => {
     })
 
     await openPipelineBuilder(page)
-    await page.locator('.btn-secondary').click()
+    await page.getByRole('button', { name: 'Import Config', exact: true }).click()
     await expect(page.locator('.config-import')).toBeVisible()
 
     await page.locator('.config-import .import-btn').click()

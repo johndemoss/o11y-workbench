@@ -12,6 +12,7 @@ go test -run TestName ./internal/pkg
 npm ci && npx playwright install chromium  # root browser bootstrap
 npm run test:browser                       # owns fresh foreground server; port 18080 must be free
 cd pipeline-ui && npm test
+cd pipeline-ui && npm run test:ct && npm run test:e2e   # e2e proxies to a backend you start on 18080 first (serve.sh --foreground --skip-build)
 go run ./cmd/o11y-workbench --traces 3 --topology branching
 ```
 
