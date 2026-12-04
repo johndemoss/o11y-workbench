@@ -3,8 +3,8 @@
 
 .PHONY: ottl-workers
 ottl-workers:
-	cd workers/ottl-0.163 && go build -o ../../bin/ottl-worker-0.163.0 .
 	cd workers/ottl-0.164 && go build -o ../../bin/ottl-worker-0.164.0 .
+	cd workers/ottl-0.165 && go build -o ../../bin/ottl-worker-0.165.0 .
 
 # Install the pinned Weaver binary and semantic-convention registry for the
 # Weaver check into ~/.cache/o11y-workbench (serve.sh runs this on first start).
@@ -101,8 +101,8 @@ COMPOSE := bash "$(CURDIR)/scripts/runtime.sh" compose $(COMPOSE)
 endif
 
 # OTel collector config for remotetap
-OTEL_COLLECTOR_CONTRIB_VERSION ?= 0.165.0
-OTEL_COLLECTOR_CONTRIB_DIGEST ?= sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea
+OTEL_COLLECTOR_CONTRIB_VERSION ?= 0.166.0
+OTEL_COLLECTOR_CONTRIB_DIGEST ?= sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
 OTEL_COLLECTOR_IMAGE ?= docker.io/otel/opentelemetry-collector-contrib:$(OTEL_COLLECTOR_CONTRIB_VERSION)@$(OTEL_COLLECTOR_CONTRIB_DIGEST)
 OTEL_COLLECTOR_CONFIG := config/otel-collector-remotetap.yaml
 

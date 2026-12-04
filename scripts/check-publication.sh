@@ -8,7 +8,7 @@ cd "$(git rev-parse --show-toplevel)"
 python3 - <<'PY'
 import pathlib, re, sys
 fail = False
-digest = "sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea"
+digest = "sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f"
 for path in list(pathlib.Path(".").glob("Dockerfile*")) + list(pathlib.Path(".").glob("docker-compose*.yml")) + [pathlib.Path("Makefile")]:
     text = path.read_text()
     if "opentelemetry-collector-contrib" in text and digest not in text:

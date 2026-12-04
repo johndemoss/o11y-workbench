@@ -43,6 +43,10 @@ test('the run selector downloads a run payload only when Execute needs it', asyn
   expect(details, 'load, tab and selection changes fetch no payload').toEqual([]);
 
   await tab('Graph').click();
+  // The Graph lanes start empty and an empty lane has nothing to execute, so give the Traces
+  // lane a transform; the Execute on the second Graph visit then reports this run.
+  await page.getByRole('button', { name: /Favorites/ }).click();
+  await page.getByRole('group', { name: 'Set environment attribute library entry' }).getByRole('button', { name: 'Add' }).click();
   await page.getByRole('button', { name: 'Expand', exact: true }).click();
   // The inline Execute & Results bar mounts the Graph's run selector (the only one on this tab).
   await expect(runOption(run)).toHaveCount(1);
@@ -66,7 +70,10 @@ test('the run selector downloads a run payload only when Execute needs it', asyn
   const expand = page.getByRole('button', { name: 'Expand', exact: true });
   if (await expand.count()) await expand.click();
   await run.selectOption(runId);
+  const graphExecuted = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === '/api/ottl/pipeline/execute' && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Execute', exact: true }).click();
+  await graphExecuted;
   await expect(page.locator('.results-view')).toContainText(runId);
   await expect.poll(() => details.length, 'Execute on Graph fetches the payload once more').toBe(2);
   expect(details).toEqual([`/api/runs/${runId}`, `/api/runs/${runId}`]);

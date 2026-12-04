@@ -156,7 +156,7 @@ func executeMetricGroupDatapoint(ctx context.Context, metrics pmetric.Metrics, g
 	}
 
 	parser, err := ottldatapoint.NewParser(
-		ParserFunctions[*ottldatapoint.TransformContext](),
+		parserFunctions[*ottldatapoint.TransformContext](),
 		settings,
 		parserOpts...,
 	)
@@ -226,7 +226,7 @@ func executeMetricGroupMetric(ctx context.Context, metrics pmetric.Metrics, grou
 	}
 
 	parser, err := ottlmetric.NewParser(
-		ParserFunctions[*ottlmetric.TransformContext](),
+		parserFunctions[*ottlmetric.TransformContext](),
 		settings,
 		parserOpts...,
 	)
@@ -309,7 +309,7 @@ func executeMetricGroupScope(ctx context.Context, metrics pmetric.Metrics, group
 	}
 
 	parser, err := ottlscope.NewParser(
-		ParserFunctions[*ottlscope.TransformContext](),
+		parserFunctions[*ottlscope.TransformContext](),
 		settings,
 		parserOpts...,
 	)
@@ -392,7 +392,7 @@ func executeMetricGroupResource(ctx context.Context, metrics pmetric.Metrics, gr
 	}
 
 	parser, err := ottlresource.NewParser(
-		ParserFunctions[*ottlresource.TransformContext](),
+		parserFunctions[*ottlresource.TransformContext](),
 		settings,
 		parserOpts...,
 	)

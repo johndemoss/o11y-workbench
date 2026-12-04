@@ -53,7 +53,7 @@ func ValidateStatements(statements []string) ValidateResult {
 	}
 
 	parser, err := ottl.NewParser[any](
-		ParserFunctions[any](),
+		parserFunctions[any](),
 		stubPathParser,
 		settings,
 	)

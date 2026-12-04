@@ -37,7 +37,7 @@ async function mockAppApi(page: Page, execute: (route: Route) => Promise<void>, 
     const url = new URL(route.request().url())
     if (url.pathname === '/api/runs') return route.fulfill({ json: runs })
     if (url.pathname === '/api/collector-versions') {
-      return route.fulfill({ json: { default: '0.165.0', versions: [{ contrib: '0.165.0', stable: '1.5.0', source: 'workers' }] } })
+      return route.fulfill({ json: { default: '0.166.0', versions: [{ contrib: '0.166.0', stable: '1.72.0', source: 'in-process' }] } })
     }
     if (url.pathname.startsWith('/api/runs/')) {
       return route.fulfill({ json: { trace_data: { marker: url.pathname.split('/').pop() }, log_data: { marker: 'logs' } } })
@@ -213,7 +213,7 @@ test.describe('Check with Weaver', () => {
     expect(url.pathname).toBe('/api/ottl/pipeline/weaver-check')
     expect(url.searchParams.get('run_id')).toBe('A')
     expect(url.searchParams.get('signal')).toBe('traces')
-    expect(url.searchParams.get('collector_version')).toBe('0.165.0')
+    expect(url.searchParams.get('collector_version')).toBe('0.166.0')
     expect(weaverRequests[0].contentType).toBe('application/x-yaml')
     const executeRequest = executedRequests.find(r => r.url.includes('/pipeline/execute'))
     expect(weaverRequests[0].body).toBe(executeRequest?.body)

@@ -59,8 +59,11 @@ test.describe('Run list summary + detail Get-by-id', () => {
       await page.getByRole('combobox', { name: 'Theme', exact: true }).selectOption(colorScheme);
       await detail.locator('.detail-tab[data-tab="traces"]').click();
       const raw = detail.locator('details.trace-raw');
-      await expect(raw).not.toHaveAttribute('open');
-      await raw.locator('summary').click();
+      if (colorScheme === 'dark') await expect(raw).not.toHaveAttribute('open');
+      // Raw remembers its open state per run and stays open across re-renders, so after the
+      // first theme it may already be open; open it only when it is closed.
+      if ((await raw.getAttribute('open')) === null) await raw.locator('summary').click();
+      await expect(raw).toHaveAttribute('open');
       await expect(raw.locator('pre')).toContainText('resourceSpans');
 
       const logs = detail.locator('.detail-tab[data-tab="logs"]');

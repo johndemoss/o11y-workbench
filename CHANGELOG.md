@@ -5,6 +5,13 @@ here describe user-visible behavior rather than internal work.
 
 ## Unreleased
 
+### Changed
+
+- OTTL validation, transform/filter execution and pipeline prototyping now
+  support Collector Contrib `0.166.0` (in-process default), `0.165.0` and
+  `0.164.0`; `0.163.0` is retired. The optional remotetap Collector sidecar
+  image is pinned to `0.166.0` by verified digest.
+
 ### Added
 
 - **Check with Weaver** in the Pipeline Prototyper's Final result tab: after a
