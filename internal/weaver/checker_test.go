@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/johndemoss/o11y-workbench/internal/weaver/fakeweaver"
 )
@@ -467,10 +468,17 @@ func TestWeaverOutput(t *testing.T) {
 	if tail := out.tailSuffix(); !strings.Contains(tail, "Weaver Registry Live Check") || !strings.Contains(tail, "partial line without newline") {
 		t.Errorf("tail = %q", tail)
 	}
-	// A long output keeps only the end, and never blocks.
+	// A long output keeps only the end and never blocks.
 	fmt.Fprint(out, strings.Repeat("x\n", 10_000))
 	if tail := out.tailSuffix(); strings.Contains(tail, "Registry Live Check") || len(tail) > 700 {
 		t.Errorf("tail after 10k lines = %d bytes, still has the start: %v", len(tail), strings.Contains(tail, "Registry Live Check"))
+	}
+	// The cut never opens with half a rune: with 7-byte lines, cutting 600
+	// bytes from the end lands inside the first "⚠" unless it backs up.
+	out.tail = []byte(strings.Repeat("⚠ xy\n", 100))
+	tail := out.tailSuffix()
+	if !strings.HasPrefix(tail, "\nWeaver's last output:\n…⚠ xy") || !utf8.ValidString(tail) {
+		t.Errorf("tail does not start at a rune boundary: %q", tail[:40])
 	}
 	if (&weaverOutput{}).tailSuffix() != "" {
 		t.Error("empty output should add nothing")

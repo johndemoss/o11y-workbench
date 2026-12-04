@@ -19,7 +19,7 @@ The workbench's own synthetic telemetry already trips Weaver on every span (`spa
 | `no_output` | The pipeline produced nothing to check (a filter removed every record). |
 | `unavailable` | Not provisioned, or the run is not eligible; the message says which. |
 | `timeout` | A deadline passed before a report was read. |
-| `error` | Weaver failed. Both carry Weaver's last few kilobytes of output; the final output stays visible. |
+| `error` | Weaver failed. Both carry the end of Weaver's output (its last 600 characters); the final output stays visible. |
 
 `partial` with `partial_reason` says when a check did not cover everything: the first 1,000 entities per side were checked, or the run's retained capture was truncated.
 
@@ -61,7 +61,7 @@ weaver registry live-check -r <registry> --input-source otlp \
 
 Both ports are ephemeral, so two workbench servers on one machine cannot collide. Weaver announces them on stderr before serving (with `--quiet` it prints nothing, so the check does not pass it); the check polls `GET /health`, pushes the payload over OTLP/gRPC through the workbench's own exporters, calls `POST /stop` (which returns once the report is ready), reads `GET /report`, calls `POST /shutdown` and reaps the process. The exit code is ignored; the report is what matters. One Weaver process runs per server at a time, and the two sides run one after the other.
 
-`Server.Close` (and SIGTERM) cancels a check in flight: the process gets SIGTERM, then SIGKILL after the stop grace. Weaver's stderr is drained continuously — it prints about 45 KB of registry diagnostics on exit — and only the last few kilobytes are kept for an error message.
+`Server.Close` (and SIGTERM) cancels a check in flight: the process gets SIGTERM, then SIGKILL after the stop grace. Weaver's stderr is drained continuously — it prints about 45 KB of registry diagnostics on exit — and only the last two kilobytes are kept, of which the last 600 characters go into an error message.
 
 ### Limits
 

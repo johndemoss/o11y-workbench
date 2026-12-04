@@ -14,6 +14,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unicode/utf8"
 )
 
 // Checker runs Weaver live checks, one at a time. NewChecker returns one that is
@@ -523,7 +524,10 @@ type weaverOutput struct {
 	admin   int
 }
 
-const tailKeep = 2 << 10
+const (
+	tailKeep    = 2 << 10 // kept from Weaver's stderr
+	messageTail = 600     // characters of it that go into a message
+)
 
 func (o *weaverOutput) Write(p []byte) (int, error) {
 	o.mu.Lock()
@@ -581,8 +585,12 @@ func (o *weaverOutput) tailSuffix() string {
 	if text == "" {
 		return ""
 	}
-	if len(text) > 600 {
-		text = "…" + text[len(text)-600:]
+	if len(text) > messageTail {
+		cut := len(text) - messageTail
+		for cut > 0 && !utf8.RuneStart(text[cut]) { // never open with half a rune
+			cut--
+		}
+		text = "…" + text[cut:]
 	}
 	return "\nWeaver's last output:\n" + text
 }
