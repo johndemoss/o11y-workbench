@@ -6,7 +6,7 @@ const { test, expect } = require('@playwright/test');
 // Design-system tokens (docs/design-system/tokens.css): Light, then Tokyo Night.
 // Selection (checked chips and pills) is deliberately not the action fill.
 const ACTION_FILL = { light: 'rgb(31, 89, 207)', dark: 'rgb(122, 162, 247)' };
-const SELECTION_FILL = { light: 'rgb(223, 235, 255)', dark: 'rgb(53, 71, 117)' };
+const SELECTION_FILL = { light: 'rgb(223, 235, 255)', dark: 'rgb(42, 59, 110)' };
 const THEMES = ['light', 'dark'];
 
 const views = (page) => page.getByRole('navigation', { name: 'Pipeline views' });

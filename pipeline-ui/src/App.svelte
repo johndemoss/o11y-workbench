@@ -640,28 +640,28 @@
   :global(.app-body.legacy),
   :global(.modal-overlay) {
     color-scheme: var(--shell-scheme, light dark);
-    --color-bg: light-dark(#f2f5fb, #1a1b26);
-    --color-surface: light-dark(#fff, #202332);
-    --color-surface-2: light-dark(#eaf0fa, #24283b);
-    --color-surface-hover: light-dark(#dfebff, #354775);
-    --color-border: light-dark(#cbd6e7, #414866);
-    --color-text: light-dark(#182338, #e1e7fc);
-    --color-text-secondary: light-dark(#4c5d78, #a9b6d7);
-    --focus: light-dark(#2057c5, #9ebaff);
+    --color-bg: light-dark(#f2f5fb, #0e0f16);
+    --color-surface: light-dark(#fff, #1b1d2a);
+    --color-surface-2: light-dark(#eaf0fa, #262a3d);
+    --color-surface-hover: light-dark(#dfebff, #2a3b6e);
+    --color-border: light-dark(#cbd6e7, #333a55);
+    --color-text: light-dark(#182338, #eef1ff);
+    --color-text-secondary: light-dark(#4c5d78, #9da9cd);
+    --focus: light-dark(#2057c5, #7aa2f7);
     --color-info-text: var(--focus);
     --text-link: var(--focus);
     --color-error-text: light-dark(#8a284b, #ffc0d7);
-    --color-error-bg: light-dark(#f9e6ec, #472e42);
+    --color-error-bg: light-dark(#f9e6ec, #3d2539);
     --color-warning-text: light-dark(#694900, #f1cf82);
-    --color-warning-bg: light-dark(#fff0cc, #493b25);
+    --color-warning-bg: light-dark(#fff0cc, #3f3220);
     --color-success-text: light-dark(#225638, #a9e7c4);
-    --color-success-bg: light-dark(#e2f3e9, #253c35);
+    --color-success-bg: light-dark(#e2f3e9, #1f342d);
     --action-bg: light-dark(#1f59cf, #7aa2f7);
     --action-fg: light-dark(#fff, #16213a);
     /* Selection (checked chips and pills) is not an action: quieter than --action-bg, with a border. */
-    --selection-bg: light-dark(#dfebff, #354775);
-    --selection-fg: light-dark(#1b3e88, #e3ecff);
-    --graph-control-border: light-dark(#7688a6, #7885a9);
+    --selection-bg: light-dark(#dfebff, #2a3b6e);
+    --selection-fg: light-dark(#1b3e88, #e8eeff);
+    --graph-control-border: light-dark(#7688a6, #6a77a2);
     --graph-traces: light-dark(#234a99, #b6ceff);
     --graph-logs: light-dark(#59358e, #dfc8ff);
     --graph-metrics: light-dark(#175671, #a9e4f5);

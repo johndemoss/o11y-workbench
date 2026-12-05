@@ -34,32 +34,32 @@ section h2 { font-size: 16px; font-weight: 600; color: var(--wb-text); margin-bo
 /* Local adoption of docs/design-system/tokens.css, on :root so the whole Dashboard shares it.
    The shell sets color-scheme on :root, which is what light-dark() resolves against. */
 :root {
-  --wb-canvas: light-dark(#f2f5fb, #1a1b26);
-  --wb-surface: light-dark(#ffffff, #202332);
-  --wb-panel: light-dark(#eaf0fa, #24283b);
-  --wb-text: light-dark(#182338, #e1e7fc);
-  --wb-muted: light-dark(#4c5d78, #a9b6d7);
-  --wb-divider: light-dark(#cbd6e7, #414866);
-  --wb-control-border: light-dark(#7688a6, #7885a9);
-  --wb-focus: light-dark(#2057c5, #9ebaff);
-  --wb-selection-fill: light-dark(#dfebff, #354775);
-  --wb-selection-text: light-dark(#1b3e88, #e3ecff);
+  --wb-canvas: light-dark(#f2f5fb, #0e0f16);
+  --wb-surface: light-dark(#ffffff, #1b1d2a);
+  --wb-panel: light-dark(#eaf0fa, #262a3d);
+  --wb-text: light-dark(#182338, #eef1ff);
+  --wb-muted: light-dark(#4c5d78, #9da9cd);
+  --wb-divider: light-dark(#cbd6e7, #333a55);
+  --wb-control-border: light-dark(#7688a6, #6a77a2);
+  --wb-focus: light-dark(#2057c5, #7aa2f7);
+  --wb-selection-fill: light-dark(#dfebff, #2a3b6e);
+  --wb-selection-text: light-dark(#1b3e88, #e8eeff);
   --wb-action-fill: light-dark(#1f59cf, #7aa2f7);
   --wb-action-hover: light-dark(#1949ae, #99b8ff);
   --wb-action-text: light-dark(#ffffff, #16213a);
-  --wb-traces-fill: light-dark(#e4edff, #283d64);
+  --wb-traces-fill: light-dark(#e4edff, #22355c);
   --wb-traces-text: light-dark(#234a99, #b6ceff);
-  --wb-logs-fill: light-dark(#efe8fb, #392e50);
+  --wb-logs-fill: light-dark(#efe8fb, #32274a);
   --wb-logs-text: light-dark(#59358e, #dfc8ff);
-  --wb-metrics-fill: light-dark(#e0f0f5, #223d49);
+  --wb-metrics-fill: light-dark(#e0f0f5, #1d3743);
   --wb-metrics-text: light-dark(#175671, #a9e4f5);
-  --wb-current-fill: light-dark(#e2f3e9, #253c35);
+  --wb-current-fill: light-dark(#e2f3e9, #1f342d);
   --wb-current-text: light-dark(#225638, #a9e7c4);
-  --wb-stale-fill: light-dark(#fff0cc, #493b25);
+  --wb-stale-fill: light-dark(#fff0cc, #3f3220);
   --wb-stale-text: light-dark(#694900, #f1cf82);
-  --wb-removed-fill: light-dark(#f8e5da, #473038);
+  --wb-removed-fill: light-dark(#f8e5da, #3d272f);
   --wb-removed-text: light-dark(#8d391d, #ffb18b);
-  --wb-error-fill: light-dark(#f9e6ec, #472e42);
+  --wb-error-fill: light-dark(#f9e6ec, #3d2539);
   --wb-error-text: light-dark(#8a284b, #ffc0d7);
   /* Waterfall bars by nesting depth (Light, Tokyo Night); past the sixth the colors cycle.
      Depth 2 and 4 stay off the logs-violet and metrics-cyan signal colors (>= 25 dE2000 in both themes). */
