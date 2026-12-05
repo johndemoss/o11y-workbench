@@ -15,15 +15,23 @@
   import { withCollectorVersion } from './lib/collector-version'
   import { requestWeaverCheck, type WeaverCheckState } from './lib/weaver-check'
   import { defaultPipeline, normalizePipelines } from './lib/pipeline-defaults'
+  import { authoredKey, clearDraft, draftKey, defaultDraftState, readDraft, writeDraft, type DraftAuthoringState, type QuickDraft } from './lib/pipeline-draft'
+  import { debounce } from './lib/debounce'
   import { dump } from 'js-yaml'
   import { tick } from 'svelte'
 
-  let pipelinesBySignal: PipelinesBySignal = $state({
-    traces: defaultPipeline(),
-    logs: defaultPipeline(),
-    metrics: defaultPipeline()
-  })
-  let selectedSignal: SignalType = $state('traces')
+  // The authoring draft is restored whole before the first render, so a reload never flashes
+  // the defaults. A draft that cannot be applied is announced once, then dropped.
+  type DraftNotice = { kind: 'restored'; savedAt: number } | { kind: 'ignored'; reason: 'schema' | 'invalid' }
+  const restored = readDraft()
+  const start = restored.kind === 'restored' ? restored.draft : defaultDraftState()
+  /** Why this visit starts from a saved draft, or why it could not; the first authored change clears it. */
+  let draftNotice = $state<DraftNotice | null>(
+    restored.kind === 'restored' ? { kind: 'restored', savedAt: restored.draft.savedAt }
+    : restored.reason === 'empty' ? null : { kind: 'ignored', reason: restored.reason })
+  if (restored.kind === 'ignored' && restored.reason !== 'empty') clearDraft()
+  let pipelinesBySignal: PipelinesBySignal = $state(start.pipelines)
+  let selectedSignal: SignalType = $state(start.selectedSignal)
   let pipeline = $derived(pipelinesBySignal[selectedSignal] || defaultPipeline())
   let result: PipelineResult | null = $state(null)
   let resultError: string | undefined = $state(undefined)
@@ -42,12 +50,15 @@
     showImport = false
   }
   let pipelineYaml: string = $state('')
-  let authoredYaml = $state<string | null>(null)
+  let authoredYaml = $state<string | null>(start.yaml)
   let draftReady = $state(true)
   let quickYaml = $state('')
+  let quickType = $state<QuickDraft['type']>(start.quick.type)
+  let quickStatements = $state(start.quick.statements)
+  let quickSignal = $state<SignalType>(start.quick.signal)
   let executedSource = $state<'quick' | 'pipeline' | 'graph'>('graph')
   let resultSignal = $state<SignalType>('traces')
-  let activeTab: 'quick' | 'pipeline' | 'graph' = $state('graph')
+  let activeTab: 'quick' | 'pipeline' | 'graph' = $state(start.activeTab)
   let graphYaml = $derived(exportPipelinesToYamlLocal(pipelinesBySignal))
   let executableYaml = $derived(activeTab === 'graph' && authoredYaml !== null ? authoredYaml : pipelineYaml)
   /** Modal editor for Quick/Pipeline tabs only — Graph uses persistent StageInspector. */
@@ -139,6 +150,97 @@
     function onMouseUp() { window.removeEventListener('mousemove', onMouseMove); window.removeEventListener('mouseup', onMouseUp) }
     window.addEventListener('mousemove', onMouseMove)
     window.addEventListener('mouseup', onMouseUp)
+  }
+
+  // ─── Draft ─────────────────────────────────────────────────────────────────
+  /** A copy, not the live state: the debounced save writes what was authored when it was scheduled. */
+  function draftSnapshot(): DraftAuthoringState {
+    return {
+      pipelines: $state.snapshot(pipelinesBySignal),
+      yaml: authoredYaml,
+      quick: { type: quickType, statements: quickStatements, signal: quickSignal },
+      activeTab,
+      selectedSignal,
+    }
+  }
+  /** The last saved or restored snapshot as a key: an unchanged state is not written again. */
+  let lastDraftKey = draftKey(draftSnapshot())
+  /** The notice stays until the person authors something; a tab or signal switch is not an edit. */
+  const startAuthoredKey = authoredKey(draftSnapshot())
+  /** The default pipeline is what a fresh visit shows, so it is never saved as a draft. */
+  const defaultsAuthoredKey = authoredKey(defaultDraftState())
+  let pendingDraft: DraftAuthoringState | null = null
+  const saveDraft = debounce((snapshot: DraftAuthoringState) => {
+    pendingDraft = null
+    writeDraft(snapshot)
+  }, 300)
+
+  let draftNoticeText = $derived.by(() => {
+    if (draftNotice?.kind === 'restored') return `Draft restored from your last visit · ${formatSavedAt(draftNotice.savedAt)}`
+    if (draftNotice?.kind === 'ignored') return draftNotice.reason === 'schema'
+      ? 'Your saved draft came from another version of the Workbench and was not restored. The default pipeline is shown.'
+      : 'Your saved draft could not be read, so the default pipeline is shown.'
+    return ''
+  })
+
+  function formatSavedAt(savedAt: number): string {
+    const saved = new Date(savedAt)
+    const sameDay = saved.toDateString() === new Date().toDateString()
+    return saved.toLocaleString([], sameDay
+      ? { hour: 'numeric', minute: '2-digit' }
+      : { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  }
+
+  $effect(() => {
+    const snapshot = draftSnapshot()
+    const authored = authoredKey(snapshot)
+    if (authored !== startAuthoredKey) draftNotice = null
+    // An unready YAML draft is mid-change; the last synced snapshot stays saved.
+    if (!draftReady) return
+    const key = draftKey(snapshot)
+    if (key === lastDraftKey) return
+    lastDraftKey = key
+    if (authored === defaultsAuthoredKey) {
+      saveDraft.cancel()
+      pendingDraft = null
+      clearDraft()
+      return
+    }
+    pendingDraft = snapshot
+    saveDraft(snapshot)
+  })
+
+  $effect(() => {
+    // A reload or closed tab inside the debounce window still saves the latest snapshot.
+    const flush = () => {
+      saveDraft.cancel()
+      if (pendingDraft) writeDraft(pendingDraft)
+      pendingDraft = null
+    }
+    window.addEventListener('pagehide', flush)
+    return () => window.removeEventListener('pagehide', flush)
+  })
+
+  let resetDialog: HTMLDialogElement | undefined = $state()
+  function resetToDefault() {
+    const empty = defaultDraftState()
+    pipelinesBySignal = empty.pipelines
+    authoredYaml = null
+    draftReady = true
+    quickType = empty.quick.type
+    quickStatements = empty.quick.statements
+    quickSignal = empty.quick.signal
+    selectedSignal = empty.selectedSignal
+    inspectorSelection = null
+    selectedNodeId = null
+    editingStage = null
+    clearResults()
+    // Nothing is saved until the next authored change: a tab or signal switch alone is not one.
+    lastDraftKey = draftKey(draftSnapshot())
+    saveDraft.cancel()
+    pendingDraft = null
+    clearDraft()
+    draftNotice = null
   }
 
   function clearResults() {
@@ -439,12 +541,16 @@
   })
 </script>
 
+{#snippet draftNote()}
+  {#if draftNotice}<p class="draft-note" role="status" data-od-id="draft-status">{draftNoticeText}</p>{/if}
+{/snippet}
+
 <Layout {activeTab} onTabChange={(t) => { if (draftReady) activeTab = t; else alert('Synchronize or resync the YAML draft before switching tabs.') }}>
   {#if activeTab === 'quick'}
-    <QuickTab ondraft={(yaml) => quickYaml = yaml} onrunselect={(id, payload, signal) => handleRunSelect('quick', id, payload, signal)} onresult={(r, e, id, payload, yaml, signal) => handleExecuteResult(r, e, id, payload, yaml, signal, 'quick')} />
+    <QuickTab bind:statements={quickStatements} bind:stageType={quickType} bind:signal={quickSignal} headingNote={draftNote} ondraft={(yaml) => quickYaml = yaml} onrunselect={(id, payload, signal) => handleRunSelect('quick', id, payload, signal)} onresult={(r, e, id, payload, yaml, signal) => handleExecuteResult(r, e, id, payload, yaml, signal, 'quick')} />
   {:else if activeTab === 'graph'}
     <div class="graph-shell">
-      <header class="author-heading"><span>PIPELINE / AUTHORING</span><h2>Edit the pipeline</h2></header>
+      <header class="author-heading"><span>PIPELINE / AUTHORING</span><h2>Edit the pipeline</h2>{@render draftNote()}</header>
       <div class="layout" class:yaml-closed={!yamlOpen} class:inspecting={!!inspectorSelection} id="layout">
         <EditorPanel
           pipelines={pipelinesBySignal}
@@ -465,6 +571,7 @@
               onShowYaml={() => yamlOpen = true}
               onImport={openImport}
               onExport={handleExport}
+              onReset={() => resetDialog?.showModal()}
               onNodeEdit={handleNodeEdit}
               onPipelinesChange={handlePipelinesChange}
               onNodeSelected={handleNodeSelected}
@@ -572,7 +679,7 @@
       {/if}
     </div>
   {:else}
-    <PipelineBuilder {pipeline} signal={selectedSignal} pipelineYaml={pipelineYaml} onValidate={handleValidate} onImport={openImport} onchange={handlePipelineChange}>
+    <PipelineBuilder {pipeline} signal={selectedSignal} pipelineYaml={pipelineYaml} headingNote={draftNote} onValidate={handleValidate} onImport={openImport} onchange={handlePipelineChange}>
       {#snippet signalBar()}
         <div class="signal-bar">
           <label for="signal-select">Signal</label>
@@ -616,6 +723,17 @@
       </div>
     </div>
   {/if}
+  <dialog class="reset-dialog" bind:this={resetDialog} aria-labelledby="reset-draft-heading" aria-describedby="reset-draft-description" data-od-id="reset-draft-dialog">
+    <form method="dialog" class="reset-modal">
+      <h2 id="reset-draft-heading">Reset to default?</h2>
+      <p id="reset-draft-description">Your saved draft is cleared: every stage in all three signals, the YAML draft and the Quick statements. Results are cleared too.</p>
+      <div class="reset-actions">
+        <!-- svelte-ignore a11y_autofocus -->
+        <button type="submit" value="cancel" class="ghost" autofocus>Cancel</button>
+        <button type="submit" value="reset" class="danger" data-od-id="confirm-reset-draft" onclick={resetToDefault}>Reset to default</button>
+      </div>
+    </form>
+  </dialog>
 </Layout>
 
 <style>
@@ -631,14 +749,17 @@
   .author-heading { padding: 0 4px; color: var(--shell-text); }
   .author-heading span { font: 600 10px var(--font-mono); letter-spacing: .1em; color: var(--shell-muted); }
   .author-heading h2 { font-size: clamp(22px, 2vw, 32px); margin: 2px 0 0; }
+  .draft-note { margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: var(--shell-muted); }
   .inspector-column { min-height: 0; overflow: auto; background: var(--color-surface-2); border-inline-start: 1px solid var(--color-border); }
   /* One source for the design-system remap. Every scope sets color-scheme so light-dark() follows
      the shell's Theme select: the Graph shell (canvas, inspector, Execute & Results bar and its
-     viewport dialog), the Quick/Pipeline body with its modals, and the import dialog. ResultsView
-     carries its own remap on .results-view, which overrides what it inherits from here. */
+     viewport dialog), the Quick/Pipeline body with its modals, the import dialog and the reset
+     confirmation. ResultsView carries its own remap on .results-view, which overrides what it
+     inherits from here. */
   .graph-shell,
   :global(.app-body.legacy),
-  :global(.modal-overlay) {
+  :global(.modal-overlay),
+  .reset-dialog {
     color-scheme: var(--shell-scheme, light dark);
     --color-bg: light-dark(#f2f5fb, #0e0f16);
     --color-surface: light-dark(#fff, #1b1d2a);
@@ -671,9 +792,35 @@
   /* Only control boundaries take the control-border token; ResultsView keeps its own. */
   .graph-shell :global(:is(button, input, select, textarea):not(.results-view *)),
   :global(.app-body.legacy) :global(:is(button, input, select, textarea):not(.results-view *)),
-  :global(.modal-overlay) :global(:is(button, input, select, textarea)) {
+  :global(.modal-overlay) :global(:is(button, input, select, textarea)),
+  .reset-dialog :is(button) {
     --color-border: var(--graph-control-border);
   }
+
+  .reset-dialog {
+    margin: auto;
+    padding: 0;
+    width: min(420px, calc(100vw - 32px));
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  .reset-dialog::backdrop { background: rgba(0, 0, 0, .4); }
+
+  .reset-modal { padding: var(--space-lg); }
+  .reset-modal h2 { font-size: var(--font-size-lg); margin: 0 0 8px; }
+  .reset-modal p { margin: 0 0 16px; color: var(--color-text-secondary); }
+  .reset-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .reset-actions button {
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: var(--radius-md);
+  }
+  .reset-actions .danger { color: var(--color-error-text); border-color: var(--color-error-text); }
 
   .layout {
     display: grid;

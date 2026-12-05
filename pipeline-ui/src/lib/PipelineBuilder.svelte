@@ -3,7 +3,7 @@
   import type { Pipeline, Stage, StageType, ProcessorConfig, SignalType } from './types'
   import StageEditor from './StageEditor.svelte'
 
-  let { pipeline = { stages: [], processors: {} }, signal, pipelineYaml = '', onValidate, onImport, onchange, signalBar }: {
+  let { pipeline = { stages: [], processors: {} }, signal, pipelineYaml = '', onValidate, onImport, onchange, signalBar, headingNote }: {
     pipeline: Pipeline
     signal: SignalType
     pipelineYaml?: string
@@ -12,6 +12,8 @@
     onchange?: (p: Pipeline) => void
     /** The Signal select lives in App.svelte; it sits in the heading row next to the actions. */
     signalBar?: Snippet
+    /** A note under the heading, such as the restored-draft status (App.svelte). */
+    headingNote?: Snippet
   } = $props()
 
   let dragIdx: number | null = $state(null)
@@ -125,6 +127,7 @@
         <button type="button" onclick={() => onImport?.()} class="btn">Import Config</button>
       </div>
     </div>
+    {@render headingNote?.()}
   </header>
 
   <div class="stage-list">

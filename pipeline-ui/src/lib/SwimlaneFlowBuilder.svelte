@@ -95,6 +95,7 @@
     } as PipelinesBySignal,
   onImport,
   onExport,
+  onReset,
   onNodeEdit,
   onPipelinesChange,
   onNodeSelected,
@@ -108,6 +109,8 @@
   pipelines: PipelinesBySignal
     onImport?: () => void
     onExport?: () => void
+    /** Clear the saved draft and return to the default pipeline, after a confirmation (App.svelte). */
+    onReset?: () => void
     onNodeEdit?: (data: { stage: Stage; processor: ProcessorConfig; signal: SignalType }) => void
     onPipelinesChange?: (p: PipelinesBySignal) => void
     onNodeSelected?: (nodeId: string | null) => void
@@ -421,6 +424,9 @@
       {/if}
       {#if onImport}
         <button type="button" class="ghost" onclick={() => onImport?.()}>Import YAML</button>
+      {/if}
+      {#if onReset}
+        <button type="button" class="ghost" data-od-id="reset-draft" onclick={() => onReset?.()}>Reset to default</button>
       {/if}
     </div>
   </div>
