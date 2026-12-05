@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { SWIMLANE_GAP } from '../src/lib/svg-utils'
+import { SWIMLANE_GAP, FIT_MAX_ZOOM } from '../src/lib/svg-utils'
 import { installGraphApiFallback, openGraphBuilder, viewportZoom } from './helpers'
 
 /** 'inside' when every lane keeps the fit's 5% padding inside the canvas; otherwise the shortfall. */
@@ -83,17 +83,21 @@ test.describe('Swimlane flow layout', () => {
     await expect.poll(gapBetweenLanes).toBeGreaterThanOrEqual(SWIMLANE_GAP - 0.5)
   })
 
-  test('the graph opens fitted to a wide canvas and the lanes keep their margin', async ({ page }) => {
-    // Tall enough that the canvas width, not its height, sets the fit, so the bound below has slack.
+  test('the graph opens between zoomed out and fitted on a wide canvas, and Fit View still fills it', async ({
+    page,
+  }) => {
+    // Tall enough that the canvas width, not its height, sets the fit, so the bounds below have slack.
     await page.setViewportSize({ width: 1440, height: 1080 })
     await openGraphBuilder(page)
-    // The opening fit is the uncapped fit: well past 1:1 on a wide canvas, the same zoom Fit View gives, and the
-    // lanes keep the fit's 5% padding, which keeps their handles out of the auto-pan zone.
-    await expect.poll(() => viewportZoom(page)).toBeGreaterThanOrEqual(1.3)
+    // The opening fit stops at the cap: neither the uncapped fit (1.40 here, too close) nor 1:1 (too far
+    // out). Capped, the lanes are centred with well over the fit's 5% padding, which keeps their handles
+    // out of the auto-pan zone.
+    await expect.poll(() => viewportZoom(page)).toBeLessThanOrEqual(FIT_MAX_ZOOM)
+    await expect.poll(() => viewportZoom(page)).toBeGreaterThanOrEqual(1.1)
     await expect.poll(() => fittedMargin(page)).toBe('inside')
-    const opening = await viewportZoom(page)
+    // Fit View is still a true fit: it zooms in past the cap to fill the canvas.
     await page.getByRole('button', { name: 'Fit View' }).click()
-    await expect.poll(async () => Math.abs((await viewportZoom(page)) - opening)).toBeLessThan(0.01)
+    await expect.poll(() => viewportZoom(page)).toBeGreaterThanOrEqual(1.3)
   })
 
   test('signal switchers take the chip radius, not a pill', async ({ page }) => {
