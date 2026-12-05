@@ -15,7 +15,7 @@
   import { withCollectorVersion } from './lib/collector-version'
   import { requestWeaverCheck, type WeaverCheckState } from './lib/weaver-check'
   import { defaultPipeline, normalizePipelines } from './lib/pipeline-defaults'
-  import { authoredKey, clearDraft, draftKey, defaultDraftState, readDraft, writeDraft, type DraftAuthoringState, type QuickDraft } from './lib/pipeline-draft'
+  import { authoredKey, clearDraft, defaultDraftState, readDraft, writeDraft, type DraftAuthoringState, type QuickDraft } from './lib/pipeline-draft'
   import { debounce } from './lib/debounce'
   import { dump } from 'js-yaml'
   import { tick } from 'svelte'
@@ -163,17 +163,32 @@
       selectedSignal,
     }
   }
-  /** The last saved or restored snapshot as a key: an unchanged state is not written again. */
-  let lastDraftKey = draftKey(draftSnapshot())
+  /** The authored key this tab last saved or restored: an unchanged one is not written again. */
+  let lastAuthoredKey = authoredKey(draftSnapshot())
   /** The notice stays until the person authors something; a tab or signal switch is not an edit. */
   const startAuthoredKey = authoredKey(draftSnapshot())
   /** The default pipeline is what a fresh visit shows, so it is never saved as a draft. */
   const defaultsAuthoredKey = authoredKey(defaultDraftState())
   let pendingDraft: DraftAuthoringState | null = null
-  const saveDraft = debounce((snapshot: DraftAuthoringState) => {
+  const saveDraft = debounce(() => {
+    if (pendingDraft) writeDraft(pendingDraft)
     pendingDraft = null
-    writeDraft(snapshot)
   }, 300)
+
+  /** A view switch is not a save. It only keeps the view current on this tab's own draft: the
+   *  snapshot still waiting to be written, or the saved one when no other tab authored since. */
+  function keepDraftView(snapshot: DraftAuthoringState) {
+    const view = { activeTab: snapshot.activeTab, selectedSignal: snapshot.selectedSignal }
+    if (pendingDraft) {
+      pendingDraft = { ...pendingDraft, ...view }
+      return
+    }
+    const stored = readDraft()
+    if (stored.kind !== 'restored' || authoredKey(stored.draft) !== lastAuthoredKey) return
+    if (stored.draft.activeTab === view.activeTab && stored.draft.selectedSignal === view.selectedSignal) return
+    const { pipelines, yaml, quick, savedAt } = stored.draft
+    writeDraft({ pipelines, yaml, quick, ...view }, undefined, savedAt)
+  }
 
   let draftNoticeText = $derived.by(() => {
     if (draftNotice?.kind === 'restored') return `Draft restored from your last visit · ${formatSavedAt(draftNotice.savedAt)}`
@@ -197,17 +212,24 @@
     if (authored !== startAuthoredKey) draftNotice = null
     // An unready YAML draft is mid-change; the last synced snapshot stays saved.
     if (!draftReady) return
-    const key = draftKey(snapshot)
-    if (key === lastDraftKey) return
-    lastDraftKey = key
+    // Only an authored change is saved; a view change alone may touch this tab's own draft, never another tab's.
+    if (authored === lastAuthoredKey) {
+      keepDraftView(snapshot)
+      return
+    }
+    const previous = lastAuthoredKey
+    lastAuthoredKey = authored
     if (authored === defaultsAuthoredKey) {
+      // The defaults are never a draft. Undoing everything drops the draft this tab
+      // itself saved, never one another tab saved since.
       saveDraft.cancel()
       pendingDraft = null
-      clearDraft()
+      const stored = readDraft()
+      if (stored.kind === 'restored' && authoredKey(stored.draft) === previous) clearDraft()
       return
     }
     pendingDraft = snapshot
-    saveDraft(snapshot)
+    saveDraft()
   })
 
   $effect(() => {
@@ -236,7 +258,7 @@
     editingStage = null
     clearResults()
     // Nothing is saved until the next authored change: a tab or signal switch alone is not one.
-    lastDraftKey = draftKey(draftSnapshot())
+    lastAuthoredKey = authoredKey(draftSnapshot())
     saveDraft.cancel()
     pendingDraft = null
     clearDraft()

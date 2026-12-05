@@ -102,11 +102,6 @@ function canonical(value: unknown): string {
   return JSON.stringify(value)
 }
 
-/** The authoring state as a comparable string, to tell an edit from a re-render. */
-export function draftKey(state: DraftAuthoringState): string {
-  return canonical(state)
-}
-
 /** The authored part alone: a tab or signal switch changes the draft but not what the person wrote. */
 export function authoredKey(state: DraftAuthoringState): string {
   return canonical([state.pipelines, state.yaml, state.quick])
