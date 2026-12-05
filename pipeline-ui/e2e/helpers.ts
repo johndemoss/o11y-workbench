@@ -113,3 +113,11 @@ export async function tracesStageOrder(page: Page): Promise<string[]> {
 export async function hoverStageCard(node: Locator): Promise<void> {
   await node.locator('.node-card').hover()
 }
+
+/** The flow viewport's current zoom, read from its CSS transform. */
+export async function viewportZoom(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const transform = (document.querySelector('.svelte-flow__viewport') as HTMLElement).style.transform
+    return Number(/scale\(([^)]+)\)/.exec(transform)?.[1])
+  })
+}

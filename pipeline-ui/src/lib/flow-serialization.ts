@@ -3,7 +3,7 @@ import type { Pipeline, PipelinesBySignal, ProcessorConfig, SignalType, Stage } 
 import { signalEdgeProps } from "./types";
 import type { StageNodeData } from "./flow-graph";
 import { topologicalSort } from "./flow-graph";
-import { NODE_HEIGHT, NODE_Y, SWIMLANE_HEIGHT, exporterXForStageCount, swimlaneWidthForStageCount } from "./svg-utils";
+import { NODE_HEIGHT, NODE_Y, SWIMLANE_GAP, SWIMLANE_HEIGHT, exporterXForStageCount, swimlaneWidthForStageCount } from "./svg-utils";
 
 /** Built-in defaults for infrastructure names referenced without stored configs (A9). */
 export function preserveInfraConfigs(pipeline: Pipeline): {
@@ -269,12 +269,11 @@ export function pipelinesToFlow(
 
 	// Position swimlanes vertically (no dagre needed — they have no edges between them)
 	// Each lane may have a different number of infrastructure cards.
-	const swimlaneGap = 10;
 	let yOffset = 0;
 	for (const node of nodes) {
 		if (node.type === "swimlane") {
 			node.position = { x: 20, y: yOffset };
-			yOffset += (node.height ?? SWIMLANE_HEIGHT) + swimlaneGap;
+			yOffset += (node.height ?? SWIMLANE_HEIGHT) + SWIMLANE_GAP;
 		}
 	}
 
