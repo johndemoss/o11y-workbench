@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
-import { installGraphApiFallback, openGraphBuilder } from './helpers'
+import { SWIMLANE_GAP, FIT_MAX_ZOOM } from '../src/lib/svg-utils'
+import { installGraphApiFallback, openGraphBuilder, viewportZoom } from './helpers'
 
 test.describe('Swimlane flow layout', () => {
   test.beforeEach(async ({ page }) => {
@@ -52,6 +53,44 @@ test.describe('Swimlane flow layout', () => {
         const overlap = !(a.bottom <= b.top || b.bottom <= a.top || a.right <= b.left || b.right <= a.left)
         expect(overlap, `${a.id} overlaps ${b.id}`).toBe(false)
       }
+    }
+
+    // Lanes of different heights still keep the gap between them, in graph units rather than on screen.
+    const gapBetweenLanes = () =>
+      page.evaluate(() => {
+        const zoom = Number(/scale\(([^)]+)\)/.exec((document.querySelector('.svelte-flow__viewport') as HTMLElement).style.transform)?.[1])
+        const lanes = Array.from(document.querySelectorAll('.svelte-flow__node-swimlane'))
+          .map((lane) => lane.getBoundingClientRect())
+          .sort((a, b) => a.top - b.top)
+        return lanes.length < 2 ? NaN : Math.min(...lanes.slice(1).map((lane, i) => (lane.top - lanes[i].bottom) / zoom))
+      })
+    await expect.poll(gapBetweenLanes).toBeGreaterThanOrEqual(SWIMLANE_GAP - 0.5)
+  })
+
+  test('the graph opens zoomed out on a wide canvas while Fit View still fills it', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openGraphBuilder(page)
+    await expect.poll(() => viewportZoom(page)).toBeLessThanOrEqual(FIT_MAX_ZOOM)
+
+    await page.getByRole('button', { name: 'Fit View' }).click()
+    await expect.poll(() => viewportZoom(page)).toBeGreaterThan(FIT_MAX_ZOOM)
+  })
+
+  test('signal switchers take the chip radius, not a pill', async ({ page }) => {
+    // The Stage library's Lane picker and the Execute bar's Signal selector are one control. Both
+    // take the design system's chip radius, like the Transform/Filter chips beside the Lane picker.
+    await page.locator('[data-od-id="toggle-results"]').click()
+    const radii = await page.evaluate(() => {
+      const radius = (el: Element | null) => (el ? parseFloat(getComputedStyle(el).borderTopLeftRadius) : NaN)
+      const read = (group: Element | null) => ({ group: radius(group), button: radius(group?.querySelector('button') ?? null) })
+      return {
+        'Lane picker': read(document.querySelector('[data-od-id="template-target"]')),
+        'Signal selector': read(document.querySelector('[data-od-id="execution-controls"] [role="radiogroup"]')),
+      }
+    })
+    for (const [name, { group, button }] of Object.entries(radii)) {
+      expect(group, `${name} group`).toBeLessThanOrEqual(6)
+      expect(button, `${name} button`).toBeLessThanOrEqual(6)
     }
   })
 

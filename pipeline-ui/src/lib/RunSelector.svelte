@@ -219,7 +219,7 @@
     grid-template-columns: repeat(3, 1fr);
     gap: 2px;
     padding: 3px;
-    border-radius: 999px;
+    border-radius: var(--radius-md);
     background: var(--color-bg);
     border: 1px solid var(--color-border);
   }
@@ -228,7 +228,7 @@
     min-height: 28px;
     padding: 2px 4px;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--color-text-secondary);
     font-size: 11px;
