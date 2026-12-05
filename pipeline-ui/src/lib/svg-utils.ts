@@ -45,12 +45,6 @@ export const SWIMLANE_HEIGHT = 94
 /** Vertical gap between stacked swimlanes, in graph units. */
 export const SWIMLANE_GAP = 32
 
-/**
- * The fit never zooms in past 1:1. On a 1440 px window that opens the graph two zoom-control steps
- * (1.2 each) out from filling the canvas; a narrower canvas fits below this and is unchanged.
- */
-export const FIT_MAX_ZOOM = 1
-
 /** Right padding after the exporter card. */
 export const SWIMLANE_RIGHT_PAD = 20
 
