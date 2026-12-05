@@ -32,11 +32,13 @@
             onchange?.(update.state.doc.toString())
           }
         }),
+        // The editor's theme is mounted before the Tokyo Night theme's, so the root and gutter
+        // backgrounds need the extra class to win; the line-number color and border stay the theme's.
         EditorView.theme({
-          '&': {
+          '&.cm-editor': {
             height: '100%',
             fontSize: '12px',
-            backgroundColor: '#1a1b26',
+            backgroundColor: '#0e0f16',
           },
           '.cm-scroller': {
             overflow: 'auto',
@@ -46,10 +48,8 @@
           '.cm-content': {
             caretColor: '#c0caf5',
           },
-          '.cm-gutters': {
-            backgroundColor: '#1a1b26',
-            color: '#565f89',
-            borderRight: '1px solid #24283b',
+          '&.cm-editor .cm-gutters': {
+            backgroundColor: '#0e0f16',
           },
           '&.cm-focused': {
             outline: 'none',
@@ -113,9 +113,9 @@
   .codemirror-editor {
     height: 100%;
     width: 100%;
-    border: 1px solid #24283b;
+    border: 1px solid #262a3d;
     border-radius: 0 0 var(--radius-md, 6px) var(--radius-md, 6px);
     overflow: hidden;
-    background: #1a1b26;
+    background: #0e0f16;
   }
 </style>

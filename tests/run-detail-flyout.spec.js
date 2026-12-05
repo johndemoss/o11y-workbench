@@ -287,7 +287,7 @@ test.describe('Run Detail flyout', () => {
       await page.locator(`${SHEET} tr.span-row`).nth(1).locator('.span-open').click();
       await expect(page.locator(`${SHEET} #span-detail`)).toBeVisible();
 
-      for (const [option, surface, text] of [['light', 'rgb(255, 255, 255)', 'rgb(24, 35, 56)'], ['dark', 'rgb(32, 35, 50)', 'rgb(225, 231, 252)']]) {
+      for (const [option, surface, text] of [['light', 'rgb(255, 255, 255)', 'rgb(24, 35, 56)'], ['dark', 'rgb(27, 29, 42)', 'rgb(238, 241, 255)']]) {
         // The sheet covers the Theme select, so drive it the way the shell does.
         await page.evaluate(option => { const s = document.querySelector('.wb-shell select'); s.value = option; s.dispatchEvent(new Event('change')); }, option);
         await expect(page.locator('html')).toHaveAttribute('data-wb-theme', option);

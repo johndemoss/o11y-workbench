@@ -36,9 +36,9 @@
 </div>
 
 <style>
-  .swimlane--traces { --fill: light-dark(#e4edff, #283d64); --ink: light-dark(#234a99, #b6ceff); }
-  .swimlane--logs { --fill: light-dark(#efe8fb, #392e50); --ink: light-dark(#59358e, #dfc8ff); }
-  .swimlane--metrics { --fill: light-dark(#e0f0f5, #223d49); --ink: light-dark(#175671, #a9e4f5); }
+  .swimlane--traces { --fill: light-dark(#e4edff, #22355c); --ink: light-dark(#234a99, #b6ceff); }
+  .swimlane--logs { --fill: light-dark(#efe8fb, #32274a); --ink: light-dark(#59358e, #dfc8ff); }
+  .swimlane--metrics { --fill: light-dark(#e0f0f5, #1d3743); --ink: light-dark(#175671, #a9e4f5); }
   .swimlane {
     /* Flow paints lane nodes above edges. Tint rather than obscure the connections. */
     background: color-mix(in srgb, var(--ink) 9%, transparent);

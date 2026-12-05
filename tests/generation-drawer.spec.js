@@ -393,7 +393,7 @@ test.describe('Generation drawer', () => {
 
   for (const { label, option, surface, border, text } of [
     { label: 'Light', option: 'light', surface: 'rgb(255, 255, 255)', border: 'rgb(118, 136, 166)', text: 'rgb(24, 35, 56)' },
-    { label: 'Tokyo Night', option: 'dark', surface: 'rgb(32, 35, 50)', border: 'rgb(120, 133, 169)', text: 'rgb(225, 231, 252)' },
+    { label: 'Tokyo Night', option: 'dark', surface: 'rgb(27, 29, 42)', border: 'rgb(106, 119, 162)', text: 'rgb(238, 241, 255)' },
   ]) {
     test(`the drawer adopts the design-system tokens in ${label}`, async ({ page }) => {
       await page.goto('/');

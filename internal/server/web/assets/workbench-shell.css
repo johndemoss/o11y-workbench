@@ -1,5 +1,5 @@
 :root { color-scheme:light; --shell-paper:#f2f5fb; --shell-surface:#fff; --shell-text:#182338; --shell-muted:#53647e; --shell-line:#cbd6e7; --shell-control:#7586a7; --shell-accent:#174db1; --shell-brand:#98550c; --shell-scheme:light; --shell-gutter:clamp(12px, 2.5vw, 40px); --shell-font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
-:root[data-wb-theme=dark] { color-scheme:dark; --shell-paper:#1a1b26; --shell-surface:#202332; --shell-text:#e1e7fc; --shell-muted:#a9b6d7; --shell-line:#414866; --shell-control:#7784a5; --shell-accent:#9ebaff; --shell-brand:#ffc178; --shell-scheme:dark; }
+:root[data-wb-theme=dark] { color-scheme:dark; --shell-paper:#0e0f16; --shell-surface:#1b1d2a; --shell-text:#eef1ff; --shell-muted:#9da9cd; --shell-line:#333a55; --shell-control:#6a77a2; --shell-accent:#7aa2f7; --shell-brand:#ffc178; --shell-scheme:dark; }
 html[data-wb-theme] body { background:var(--shell-paper); }
 /* The shell rewraps by its own width, so it also works in the page column beside the Dashboard's Run Detail sheet.
    Its text uses the workbench's UI font (the Dashboard's --wb-font-ui); the wordmark and the Theme label stay monospace. */
