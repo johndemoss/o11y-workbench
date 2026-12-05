@@ -1,36 +1,46 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte'
   import RunSelector from './RunSelector.svelte'
   import type { PipelineResult, SignalType, StageType } from './types'
   import { dump } from 'js-yaml'
 
+  /** The Quick tab authors one transform or filter stage. */
+  type QuickType = Extract<StageType, 'transform' | 'filter'>
+
   let {
     onresult,
     ondraft,
-    onrunselect
+    onrunselect,
+    headingNote,
+    statements = $bindable(''),
+    stageType = $bindable('transform'),
+    signal = $bindable('traces' as SignalType),
   }: {
     onresult?: (result: PipelineResult | null, error?: string, runId?: string, originalTrace?: unknown, submittedYaml?: string, signal?: SignalType) => void
     ondraft?: (yaml: string) => void
     onrunselect?: (runId: string, data: unknown, signal: SignalType) => void
+    /** A note under the heading, such as the restored-draft status (App.svelte). */
+    headingNote?: Snippet
+    /** The Quick tab's authoring state lives in App.svelte so it survives a tab switch and a reload. */
+    statements?: string
+    stageType?: QuickType
+    signal?: SignalType
   } = $props()
 
-  const types: { value: StageType; label: string }[] = [
+  const types: { value: QuickType; label: string }[] = [
     { value: 'transform', label: 'Transform' },
     { value: 'filter', label: 'Filter' },
   ]
 
-  let quickType: StageType = $state('transform')
-  let statements: string = $state('')
-  let signal: SignalType = $state('traces')
-
   /** WAI-ARIA radio group: the checked chip is the one tab stop; arrows move selection with focus. */
   function onTypeKey(e: KeyboardEvent) {
-    const current = types.findIndex((t) => t.value === quickType)
+    const current = types.findIndex((t) => t.value === stageType)
     let next = current
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (current + 1) % types.length
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (current - 1 + types.length) % types.length
     else return
     e.preventDefault()
-    quickType = types[next].value
+    stageType = types[next].value
     const chips = (e.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="radio"]')
     chips[next]?.focus()
   }
@@ -38,12 +48,12 @@
   let yaml = $derived.by(() => {
     const lines = statements.split('\n').map(s => s.trim()).filter(Boolean)
     const field = signal === 'traces' ? 'span' : signal === 'logs' ? 'log_record' : 'datapoint'
-    const processor = quickType === 'filter'
+    const processor = stageType === 'filter'
       ? { [signal]: { [field]: lines } }
       : { statements: lines }
     return dump({
-      stages: [{ id: 'quick-stage', type: quickType, processor_ref: `${quickType}/quick` }],
-      processors: { [`${quickType}/quick`]: processor },
+      stages: [{ id: 'quick-stage', type: stageType, processor_ref: `${stageType}/quick` }],
+      processors: { [`${stageType}/quick`]: processor },
     }, { noRefs: true, lineWidth: -1 })
   })
   $effect(() => { ondraft?.(yaml) })
@@ -52,7 +62,8 @@
 <div class="quick-tab">
   <header class="tab-heading">
     <span>PIPELINE / QUICK</span>
-    <h2>Quick {quickType}</h2>
+    <h2>Quick {stageType}</h2>
+    {@render headingNote?.()}
   </header>
 
   <!-- svelte-ignore a11y_interactive_supports_focus -->
@@ -62,9 +73,9 @@
       <button
         type="button"
         role="radio"
-        aria-checked={quickType === t.value}
-        tabindex={quickType === t.value ? 0 : -1}
-        onclick={() => quickType = t.value}
+        aria-checked={stageType === t.value}
+        tabindex={stageType === t.value ? 0 : -1}
+        onclick={() => stageType = t.value}
       >{t.label}</button>
     {/each}
   </div>
@@ -74,7 +85,7 @@
     <textarea
       id="statements"
       bind:value={statements}
-      placeholder={quickType === 'filter'
+      placeholder={stageType === 'filter'
         ? 'kind == "SpanKind" and name == "GET /cart"'
         : 'set(attributes["service"], "demo")'}
       rows="6"
