@@ -1,6 +1,22 @@
-import { test, expect } from '@playwright/test'
-import { SWIMLANE_GAP, FIT_MAX_ZOOM } from '../src/lib/svg-utils'
+import { test, expect, type Page } from '@playwright/test'
+import { SWIMLANE_GAP } from '../src/lib/svg-utils'
 import { installGraphApiFallback, openGraphBuilder, viewportZoom } from './helpers'
+
+/** 'inside' when every lane keeps the fit's 5% padding inside the canvas; otherwise the shortfall. */
+const fittedMargin = (page: Page) =>
+  page.evaluate(() => {
+    const canvas = (document.querySelector('.svelte-flow') as Element).getBoundingClientRect()
+    const lanes = Array.from(document.querySelectorAll('.svelte-flow__node-swimlane')).map(
+      (lane) => lane.getBoundingClientRect(),
+    )
+    const left = Math.min(...lanes.map((lane) => lane.left)) - canvas.left
+    const top = Math.min(...lanes.map((lane) => lane.top)) - canvas.top
+    const minWidth = canvas.width * 0.05 - 1
+    const minHeight = canvas.height * 0.05 - 1
+    return left >= minWidth && top >= minHeight
+      ? 'inside'
+      : `left ${left.toFixed(1)} of ${minWidth.toFixed(1)}, top ${top.toFixed(1)} of ${minHeight.toFixed(1)}`
+  })
 
 test.describe('Swimlane flow layout', () => {
   test.beforeEach(async ({ page }) => {
@@ -67,13 +83,17 @@ test.describe('Swimlane flow layout', () => {
     await expect.poll(gapBetweenLanes).toBeGreaterThanOrEqual(SWIMLANE_GAP - 0.5)
   })
 
-  test('the graph opens zoomed out on a wide canvas while Fit View still fills it', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
+  test('the graph opens fitted to a wide canvas and the lanes keep their margin', async ({ page }) => {
+    // Tall enough that the canvas width, not its height, sets the fit, so the bound below has slack.
+    await page.setViewportSize({ width: 1440, height: 1080 })
     await openGraphBuilder(page)
-    await expect.poll(() => viewportZoom(page)).toBeLessThanOrEqual(FIT_MAX_ZOOM)
-
+    // The opening fit is the uncapped fit: well past 1:1 on a wide canvas, the same zoom Fit View gives, and the
+    // lanes keep the fit's 5% padding, which keeps their handles out of the auto-pan zone.
+    await expect.poll(() => viewportZoom(page)).toBeGreaterThanOrEqual(1.3)
+    await expect.poll(() => fittedMargin(page)).toBe('inside')
+    const opening = await viewportZoom(page)
     await page.getByRole('button', { name: 'Fit View' }).click()
-    await expect.poll(() => viewportZoom(page)).toBeGreaterThan(FIT_MAX_ZOOM)
+    await expect.poll(async () => Math.abs((await viewportZoom(page)) - opening)).toBeLessThan(0.01)
   })
 
   test('signal switchers take the chip radius, not a pill', async ({ page }) => {
@@ -170,20 +190,6 @@ test.describe('Swimlane flow layout', () => {
   test('fitted swimlanes keep a margin inside the canvas', async ({ page }) => {
     // The fit leaves Svelte Flow's 5% padding on every side. Without it the lanes touch the edge
     // and their handles sit in the auto-pan zone, so a connection drag pans the canvas instead.
-    const margin = () =>
-      page.evaluate(() => {
-        const canvas = (document.querySelector('.svelte-flow') as Element).getBoundingClientRect()
-        const lanes = Array.from(document.querySelectorAll('.svelte-flow__node-swimlane')).map(
-          (lane) => lane.getBoundingClientRect(),
-        )
-        const left = Math.min(...lanes.map((lane) => lane.left)) - canvas.left
-        const top = Math.min(...lanes.map((lane) => lane.top)) - canvas.top
-        const minWidth = canvas.width * 0.05 - 1
-        const minHeight = canvas.height * 0.05 - 1
-        return left >= minWidth && top >= minHeight
-          ? 'inside'
-          : `left ${left.toFixed(1)} of ${minWidth.toFixed(1)}, top ${top.toFixed(1)} of ${minHeight.toFixed(1)}`
-      })
-    await expect.poll(margin).toBe('inside')
+    await expect.poll(() => fittedMargin(page)).toBe('inside')
   })
 })
