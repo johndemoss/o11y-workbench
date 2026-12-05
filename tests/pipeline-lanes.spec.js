@@ -146,6 +146,27 @@ test('showing YAML above the desktop graph keeps every lane fully on canvas', as
   }
 });
 
+test('lane titles follow the Theme select on the built graph', async ({ page }) => {
+  // The production stylesheet polyfills light-dark() with variables that Svelte Flow's layer resets on
+  // the flow, which would keep every token declared inside the graph on its light value in Tokyo Night.
+  await openGraph(page, 1440, 900);
+  const theme = page.getByRole('combobox', { name: 'Theme', exact: true });
+  const inks = () =>
+    page.locator('.swimlane-tag').evaluateAll((tags) =>
+      tags.map((tag) => {
+        const [r, g, b] = getComputedStyle(tag).color.match(/\d+/g).map(Number);
+        return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      }),
+    );
+  await theme.selectOption('light');
+  const light = await inks();
+  expect(light).toHaveLength(3);
+  await theme.selectOption('dark');
+  await expect
+    .poll(async () => (await inks()).every((luminance, i) => luminance > light[i] + 0.2))
+    .toBe(true);
+});
+
 test('a processor-free lane with multiple endpoints shows no single direct path', async ({ page }) => {
   await openGraph(page, 1440, 900);
   await expect(lane(page, 'traces')).toContainText('Direct to exporter');

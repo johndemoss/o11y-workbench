@@ -69,6 +69,12 @@ body > .wb-shell + #app { flex: 1; height: auto; min-height: 0; }
   stroke: var(--focus) !important;
 }
 
+/* A focused edge shows through its stroke; the shell's focus ring would box the path's bounds. */
+.svelte-flow__edge:focus,
+.svelte-flow__edge:focus-visible {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .svelte-flow .edge-path,
   .svelte-flow__edge-path {
@@ -106,4 +112,67 @@ body > .wb-shell + #app { flex: 1; height: auto; min-height: 0; }
   outline: 2px solid var(--focus);
   outline-offset: 2px;
   background: var(--color-surface-hover);
+}
+
+/* Svelte Flow 2 scopes its styles to @layer xyflow and sets `color-scheme: light dark` on the flow,
+   which would resolve the shell's light-dark() tokens against the OS scheme instead of the Theme
+   select. The graph inherits the theme like every other surface; its canvas, dots, attribution and
+   minimap take the design tokens through Svelte Flow's own variables. The production stylesheet
+   polyfills light-dark() with two variables that Svelte Flow's layer resets on the flow, so they
+   inherit as well; otherwise every token declared inside the flow keeps its light value. */
+.svelte-flow {
+  color-scheme: inherit;
+  --lightningcss-light: inherit;
+  --lightningcss-dark: inherit;
+  --xy-background-color: var(--color-bg);
+  --xy-background-pattern-color: color-mix(in oklab, var(--color-text-secondary) 55%, transparent);
+  --xy-attribution-background-color: transparent;
+  --xy-minimap-background-color: var(--color-surface);
+  --xy-minimap-mask-background-color: color-mix(in oklab, var(--color-text) 20%, transparent);
+  --xy-minimap-mask-stroke-color: var(--graph-control-border);
+  --xy-minimap-node-background-color: var(--color-surface-hover);
+}
+
+.svelte-flow__attribution a {
+  color: var(--color-text-secondary);
+}
+
+/* Svelte Flow's control rules live in that cascade layer, so the shell's global button styles win
+   unless the controls restate their box. The bar does not clip, so the shell's outset focus ring
+   stays whole; only the end buttons round their outer corners. */
+.svelte-flow__controls {
+  border: 1px solid var(--graph-control-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.svelte-flow__controls-button {
+  width: 32px;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--graph-control-border);
+  border-radius: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.svelte-flow__controls-button:first-child {
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+}
+
+.svelte-flow__controls-button:last-child {
+  border-right: 0;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+
+.svelte-flow__controls-button:hover {
+  border-color: var(--graph-control-border);
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.svelte-flow__minimap {
+  overflow: hidden;
+  border: 1px solid var(--graph-control-border);
+  border-radius: var(--radius-md);
 }
