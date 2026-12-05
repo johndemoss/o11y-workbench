@@ -1,5 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
-import { addTransformStages, installGraphApiFallback, openGraphBuilder } from './helpers'
+import { test, expect, type BrowserContext, type Page } from '@playwright/test'
+import { addTransformStages, hoverStageCard, installGraphApiFallback, openGraphBuilder } from './helpers'
 
 const DRAFT_KEY = 'o11y.pipeline_draft'
 
@@ -17,6 +17,38 @@ const savedDraft = (page: Page) =>
     const raw = localStorage.getItem(key)
     return raw ? (JSON.parse(raw) as StoredDraft) : null
   }, DRAFT_KEY)
+
+/** The stored draft as text, so a rewrite that only bumps savedAt counts as a change too. */
+const rawDraft = (page: Page) => page.evaluate((key) => localStorage.getItem(key), DRAFT_KEY)
+
+/** A second tab of the same browser profile: same origin, so the same localStorage. */
+async function openSecondTab(context: BrowserContext): Promise<Page> {
+  const other = await context.newPage()
+  await installGraphApiFallback(other)
+  await openGraphBuilder(other)
+  return other
+}
+
+/** Tab A saves a draft, tab B opens and restores it, then tab A saves a newer one. */
+async function olderDraftInSecondTab(page: Page, context: BrowserContext): Promise<{ other: Page; newer: string }> {
+  await addTransformStages(page, 1)
+  await expect.poll(async () => (await savedDraft(page))?.pipelines?.traces.stages.length).toBe(1)
+  const other = await openSecondTab(context)
+  await expect(status(other)).toContainText('Draft restored from your last visit')
+  await page.getByRole('button', { name: 'Add Transform blank stage' }).click()
+  await expect(page.locator('.svelte-flow__node-stage')).toHaveCount(2)
+  await expect.poll(async () => (await savedDraft(page))?.pipelines?.traces.stages.length).toBe(2)
+  return { other, newer: (await rawDraft(page))! }
+}
+
+/** Removes the only stage of a lane through the node card, as a person does. */
+async function deleteOnlyStage(page: Page): Promise<void> {
+  const node = page.locator('.svelte-flow__node-stage').first()
+  await hoverStageCard(node)
+  await node.getByRole('button', { name: 'Delete stage' }).click()
+  await page.getByRole('button', { name: 'Yes' }).click()
+  await expect(page.locator('.svelte-flow__node-stage')).toHaveCount(0)
+}
 
 const tab = (page: Page, name: 'Quick' | 'Graph' | 'Pipeline') =>
   page.getByRole('navigation', { name: 'Pipeline views' }).getByRole('button', { name, exact: true })
@@ -206,6 +238,95 @@ test.describe('Pipeline Prototyper draft', () => {
     await expect(status(page)).toHaveCount(0)
     expect(await savedDraft(page)).toBeNull()
     await expect(page.locator('[data-od-id="pipeline-views"] [aria-current="page"]')).toHaveText('Graph')
+  })
+
+  test('undoing everything back to the defaults clears the draft this tab saved', async ({ page }) => {
+    await addTransformStages(page, 1)
+    await expect.poll(async () => (await savedDraft(page))?.pipelines?.traces.stages.length).toBe(1)
+
+    await deleteOnlyStage(page)
+    await expect.poll(() => rawDraft(page)).toBeNull()
+
+    // The defaults are not a draft afterwards either, whatever view is shown.
+    await tab(page, 'Quick').click()
+    await page.waitForTimeout(600)
+    expect(await rawDraft(page)).toBeNull()
+  })
+
+  test('a view switch moves only the view of this tab\'s saved draft, keeping its save time and content', async ({ page }) => {
+    await addTransformStages(page, 1)
+    await tab(page, 'Quick').click()
+    await page.getByLabel('OTTL statements').fill('kind == "SpanKind"')
+    await expect.poll(async () => (await savedDraft(page))?.quick?.statements).toBe('kind == "SpanKind"')
+    const before = (await savedDraft(page))!
+    expect(before.activeTab).toBe('quick')
+
+    // Graph, then the Pipeline tab on another signal: the saved draft follows at once, nothing else changes.
+    await tab(page, 'Graph').click()
+    await expect.poll(async () => (await savedDraft(page))?.activeTab).toBe('graph')
+    await tab(page, 'Pipeline').click()
+    await page.locator('#signal-select').selectOption('metrics')
+    await expect.poll(async () => (await savedDraft(page))?.selectedSignal).toBe('metrics')
+    expect(await savedDraft(page)).toEqual({ ...before, activeTab: 'pipeline', selectedSignal: 'metrics' })
+
+    // An edit followed by a view switch inside the debounce window: the one save that follows carries both.
+    await tab(page, 'Quick').click()
+    await page.getByLabel('OTTL statements').fill('kind == "SpanKind" and name == "GET /cart"')
+    expect((await savedDraft(page))?.quick?.statements).toBe('kind == "SpanKind"')
+    await tab(page, 'Graph').click()
+    await expect.poll(async () => (await savedDraft(page))?.quick?.statements).toBe('kind == "SpanKind" and name == "GET /cart"')
+    const edited = (await savedDraft(page))!
+    expect({ ...edited, savedAt: 0 }).toEqual({
+      ...before,
+      savedAt: 0,
+      activeTab: 'graph',
+      selectedSignal: 'metrics',
+      quick: { type: 'transform', statements: 'kind == "SpanKind" and name == "GET /cart"', signal: 'traces' },
+    })
+  })
+
+  test('a second tab that only switches views does not clear the draft the first tab saved', async ({ page, context }) => {
+    // Tab B opens on the defaults before anything is saved, and is never edited.
+    const other = await openSecondTab(context)
+    expect(await rawDraft(other)).toBeNull()
+
+    // Tab A authors a stage and a Quick statement.
+    await addTransformStages(page, 1)
+    await tab(page, 'Quick').click()
+    await page.getByLabel('OTTL statements').fill('kind == "SpanKind"')
+    await expect.poll(async () => (await savedDraft(page))?.quick?.statements).toBe('kind == "SpanKind"')
+    const saved = await rawDraft(page)
+    expect(saved).not.toBeNull()
+
+    // Tab B switches views only: Graph → Quick, the Pipeline tab's signal, back to Graph.
+    await tab(other, 'Quick').click()
+    await tab(other, 'Pipeline').click()
+    await other.locator('#signal-select').selectOption('metrics')
+    await tab(other, 'Graph').click()
+    await other.locator('.svelte-flow').waitFor({ state: 'visible', timeout: 15_000 })
+    // Past the debounce window, A's draft is still there, byte for byte.
+    await other.waitForTimeout(600)
+    expect(await rawDraft(other)).toBe(saved)
+  })
+
+  test('a second tab that restored an older draft does not overwrite the newer one by switching views', async ({ page, context }) => {
+    const { other, newer } = await olderDraftInSecondTab(page, context)
+
+    // B switches views only, past the debounce window.
+    await tab(other, 'Quick').click()
+    await tab(other, 'Graph').click()
+    await other.locator('.svelte-flow').waitFor({ state: 'visible', timeout: 15_000 })
+    await other.waitForTimeout(600)
+    expect(await rawDraft(other)).toBe(newer)
+  })
+
+  test('undoing everything in a second tab does not clear the newer draft the first tab saved', async ({ page, context }) => {
+    const { other, newer } = await olderDraftInSecondTab(page, context)
+
+    // B deletes its only stage, back to the defaults; past the debounce window A's draft is untouched.
+    await deleteOnlyStage(other)
+    await other.waitForTimeout(600)
+    expect(await rawDraft(other)).toBe(newer)
   })
 
   test('a draft from another version is announced once, then dropped', async ({ page }) => {

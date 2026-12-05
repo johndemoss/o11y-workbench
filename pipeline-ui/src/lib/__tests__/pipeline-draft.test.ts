@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  DRAFT_KEY, PIPELINE_SHAPE, authoredKey, clearDraft, draftKey, parseDraft, readDraft, writeDraft,
+  DRAFT_KEY, PIPELINE_SHAPE, authoredKey, clearDraft, parseDraft, readDraft, writeDraft,
   type DraftAuthoringState, type DraftStorage,
 } from '../pipeline-draft'
 import { defaultPipeline } from '../pipeline-defaults'
@@ -123,20 +123,8 @@ describe('clearDraft', () => {
   })
 })
 
-describe('draftKey and authoredKey', () => {
-  it('draftKey is stable for equal state and changes with any saved field', () => {
-    expect(draftKey(state)).toBe(draftKey({ ...state }))
-    expect(draftKey(state)).not.toBe(draftKey({ ...state, selectedSignal: 'traces' }))
-    expect(draftKey(state)).not.toBe(draftKey({ ...state, quick: { ...state.quick, statements: 'other' } }))
-    expect(draftKey(state)).not.toBe(draftKey({ ...state, activeTab: 'graph' }))
-    expect(draftKey(state)).not.toBe(draftKey({ ...state, yaml: null }))
-    expect(draftKey(state)).not.toBe(draftKey({
-      ...state,
-      pipelines: { ...state.pipelines, traces: { ...state.pipelines.traces, stages: [] } },
-    }))
-  })
-
-  it('authoredKey ignores the view and follows what the person wrote', () => {
+describe('authoredKey', () => {
+  it('ignores the view and follows what the person wrote', () => {
     expect(authoredKey(state)).toBe(authoredKey({ ...state, activeTab: 'graph', selectedSignal: 'metrics' }))
     expect(authoredKey(state)).not.toBe(authoredKey({ ...state, yaml: null }))
     expect(authoredKey(state)).not.toBe(authoredKey({ ...state, quick: { ...state.quick, statements: 'other' } }))
@@ -146,11 +134,10 @@ describe('draftKey and authoredKey', () => {
     }))
   })
 
-  it('both keys compare content, not the order a rebuild happened to write it in', () => {
+  it('compares content, not the order a rebuild happened to write it in', () => {
     const lane = state.pipelines.traces
     const rebuilt = { exporters: lane.exporters, stages: lane.stages, processors: lane.processors, receivers: lane.receivers, receiver_configs: lane.receiver_configs, exporter_configs: lane.exporter_configs }
     const reordered = { ...state, pipelines: { logs: state.pipelines.logs, traces: rebuilt, metrics: state.pipelines.metrics } }
     expect(authoredKey(reordered)).toBe(authoredKey(state))
-    expect(draftKey({ ...reordered, activeTab: state.activeTab, selectedSignal: state.selectedSignal })).toBe(draftKey(state))
   })
 })
