@@ -45,6 +45,13 @@ export const SWIMLANE_HEIGHT = 94
 /** Vertical gap between stacked swimlanes, in graph units. */
 export const SWIMLANE_GAP = 32
 
+/**
+ * The opening fit never zooms in past this. It sits between two fits that were judged wrong on a 1440 px
+ * window: the uncapped fit (1.31 on a 900 px window, 1.40 on a taller one) was too close, and 1:1 was too
+ * far out. A narrower canvas fits below this and is unchanged; Fit View is a true fit with no cap.
+ */
+export const FIT_MAX_ZOOM = 1.15
+
 /** Right padding after the exporter card. */
 export const SWIMLANE_RIGHT_PAD = 20
 

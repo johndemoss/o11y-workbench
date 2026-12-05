@@ -25,6 +25,7 @@
   } from './types'
   import { signalEdgeProps } from './types'
   import { getSnippetForSignal } from './snippets'
+  import { FIT_MAX_ZOOM } from './svg-utils'
 
   // ─── Props (from SwimlaneFlowBuilder) ────────────────────────────────────
   let {
@@ -254,6 +255,7 @@
       bind:nodes
       {edges}
       fitView
+      fitViewOptions={{ maxZoom: FIT_MAX_ZOOM }}
       minZoom={0.10}
       defaultEdgeOptions={{ type: 'straight' }}
       onconnect={handleConnect}
