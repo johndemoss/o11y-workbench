@@ -67,4 +67,84 @@ test.describe('Swimlane flow layout', () => {
     await expect(favorites).toHaveAttribute('aria-expanded', 'true')
     await expect(page.locator('[data-od-id="library-search"]')).toBeVisible()
   })
+
+  test('canvas follows the Theme select in both themes', async ({ page }) => {
+    // The canvas is painted by the same token as the shell paper. Svelte Flow 2 sets its own
+    // color-scheme on the flow, which would resolve that token against the OS scheme instead.
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((value) => {
+        const select = document.querySelector('.wb-shell select') as HTMLSelectElement
+        select.value = value
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+      }, theme)
+      await expect(page.locator('html')).toHaveAttribute('data-wb-theme', theme)
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const canvas = getComputedStyle(document.querySelector('.svelte-flow') as Element)
+            const paper = getComputedStyle(document.body).backgroundColor
+            return canvas.backgroundColor === paper ? 'matches' : `${canvas.backgroundColor} vs ${paper}`
+          }),
+        )
+        .toBe('matches')
+    }
+  })
+
+  test('zoom controls keep their icons at a readable size', async ({ page }) => {
+    // The shell pads every button; without the controls' own box the icons collapse to a couple of
+    // pixels. Each icon is drawn at its own aspect ratio, so the minus stays a thin bar.
+    const icons = page.locator('.svelte-flow__controls-button svg')
+    await expect(icons).toHaveCount(4)
+    const sizes = await icons.evaluateAll((svgs) =>
+      svgs.map((svg) => {
+        const box = svg.getBoundingClientRect()
+        return { width: box.width, height: box.height }
+      }),
+    )
+    for (const { width, height } of sizes) {
+      expect(width).toBeGreaterThanOrEqual(10)
+      expect(height).toBeGreaterThanOrEqual(1)
+    }
+  })
+
+  test('a focused zoom control shows its focus ring', async ({ page }) => {
+    // The shell draws an outset focus ring; the control bar must not clip it away.
+    const controls = page.locator('.svelte-flow__controls')
+    const box = (await controls.boundingBox()) as { x: number; y: number; width: number; height: number }
+    const clip = { x: box.x - 8, y: box.y - 8, width: box.width + 16, height: box.height + 16 }
+    const resting = await page.screenshot({ clip })
+    await page.locator('button[title="Toggle minimap"]').focus()
+    for (let step = 0; step < 4; step++) await page.keyboard.press('Shift+Tab')
+    await expect(controls.getByRole('button', { name: 'Zoom In' })).toBeFocused()
+    const focused = await page.screenshot({ clip })
+    expect(focused.equals(resting)).toBe(false)
+  })
+
+  test('minimap draws the whole map inside its box', async ({ page }) => {
+    await page.locator('button[title="Toggle minimap"]').click()
+    const panel = (await page.locator('.svelte-flow__minimap').boundingBox()) as { width: number; height: number }
+    const map = (await page.locator('.svelte-flow__minimap-svg').boundingBox()) as { width: number; height: number }
+    expect(map.width).toBeLessThanOrEqual(panel.width)
+    expect(map.height).toBeLessThanOrEqual(panel.height)
+  })
+
+  test('fitted swimlanes keep a margin inside the canvas', async ({ page }) => {
+    // The fit leaves Svelte Flow's 5% padding on every side. Without it the lanes touch the edge
+    // and their handles sit in the auto-pan zone, so a connection drag pans the canvas instead.
+    const margin = () =>
+      page.evaluate(() => {
+        const canvas = (document.querySelector('.svelte-flow') as Element).getBoundingClientRect()
+        const lanes = Array.from(document.querySelectorAll('.svelte-flow__node-swimlane')).map(
+          (lane) => lane.getBoundingClientRect(),
+        )
+        const left = Math.min(...lanes.map((lane) => lane.left)) - canvas.left
+        const top = Math.min(...lanes.map((lane) => lane.top)) - canvas.top
+        const minWidth = canvas.width * 0.05 - 1
+        const minHeight = canvas.height * 0.05 - 1
+        return left >= minWidth && top >= minHeight
+          ? 'inside'
+          : `left ${left.toFixed(1)} of ${minWidth.toFixed(1)}, top ${top.toFixed(1)} of ${minHeight.toFixed(1)}`
+      })
+    await expect.poll(margin).toBe('inside')
+  })
 })

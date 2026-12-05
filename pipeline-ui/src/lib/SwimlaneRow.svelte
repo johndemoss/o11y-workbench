@@ -3,7 +3,7 @@
   let canvasWidth = $state(0)
   let canvasHeight = $state(0)
   import { setContext, untrack } from 'svelte'
-  import '@xyflow/svelte/dist/style.css'
+  import '@xyflow/svelte/style.css'
   import {
     SvelteFlow,
     Controls,
@@ -255,7 +255,6 @@
       {edges}
       fitView
       minZoom={0.10}
-      fitViewOptions={{ padding: 0.12 }}
       defaultEdgeOptions={{ type: 'straight' }}
       onconnect={handleConnect}
       onnodeclick={handleNodeClick}
@@ -266,9 +265,9 @@
       <Controls orientation="horizontal" />
       <Background variant={BackgroundVariant.Dots} />
       {#if showMiniMap}
-        <MiniMap pannable zoomable nodeStrokeColor="#334155" nodeColor="#1e293b" maskColor="rgba(0,0,0,0.7)" style="width: 120px; height: 80px;" />
+        <MiniMap pannable zoomable width={120} height={80} maskStrokeWidth={1} nodeStrokeColor="var(--color-text-secondary)" />
       {/if}
-      <button class="minimap-toggle nodrag nopan" onclick={() => showMiniMap = !showMiniMap} title="Toggle minimap">🗺</button>
+      <button class="minimap-toggle nodrag nopan" class:beside-map={showMiniMap} onclick={() => showMiniMap = !showMiniMap} title="Toggle minimap">🗺</button>
     </SvelteFlow>
     {/key}
   </div>
@@ -327,10 +326,6 @@
     position: absolute;
     inset: 0;
     z-index: 1;
-    --background-color: var(--color-bg, #0f172a);
-  }
-  .svelte-flow-wrapper :global(.svelte-flow) {
-    background: var(--color-bg);
   }
 
   .confirm-overlay {
@@ -483,7 +478,7 @@
 
   .minimap-toggle {
     position: absolute;
-    bottom: 8px;
+    bottom: 28px;
     right: 8px;
     z-index: 10;
     background: var(--color-surface, #1e293b);
@@ -494,6 +489,10 @@
     font-size: 0.8rem;
     color: var(--color-text, #f1f5f9);
     line-height: 1;
+  }
+
+  .minimap-toggle.beside-map {
+    right: 143px;
   }
 
   .minimap-toggle:hover {
@@ -509,48 +508,5 @@
       opacity: 1;
       transform: translateX(-50%) translateY(0);
     }
-  }
-
-  /* ── Zoom controls (dark theme override) ── */
-  :global(.svelte-flow__controls) {
-    background: #1e293b !important;
-    border: 1px solid #475569 !important;
-    border-radius: 8px !important;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
-  }
-
-  :global(.svelte-flow__controls-button) {
-    background: #1e293b !important;
-    border-bottom: 1px solid #334155 !important;
-    fill: #e2e8f0 !important;
-    width: 32px !important;
-    height: 32px !important;
-  }
-
-  :global(.svelte-flow__controls-button:hover) {
-    background: #334155 !important;
-  }
-
-  :global(.svelte-flow__controls-button svg) {
-    fill: #e2e8f0 !important;
-  }
-
-  :global(.svelte-flow__controls-button svg path) {
-    fill: #e2e8f0 !important;
-  }
-
-  /* ── Minimap dark theme override ── */
-  :global(.svelte-flow__minimap) {
-    background: #1e293b !important;
-    border: 1px solid #475569 !important;
-    border-radius: 8px !important;
-  }
-
-  :global(.svelte-flow__minimap svg) {
-    background: #1e293b !important;
-  }
-
-  :global(.svelte-flow__minimap svg rect:first-child) {
-    fill: #1e293b !important;
   }
 </style>

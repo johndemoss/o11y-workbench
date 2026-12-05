@@ -12,7 +12,7 @@
     const resized = previous && (previous[0] !== width || previous[1] !== height)
     previous = [width, height]
     if (resized) {
-      const frame = requestAnimationFrame(() => flow.fitView({ padding: 0.12 }))
+      const frame = requestAnimationFrame(() => flow.fitView())
       return () => cancelAnimationFrame(frame)
     }
   })
