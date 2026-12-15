@@ -1,6 +1,6 @@
 module github.com/johndemoss/o11y-workbench
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/open-telemetry/opentelemetry-collector-contrib/pkg/ottl v1.5.0
@@ -14,7 +14,7 @@ require (
 	go.opentelemetry.io/otel/trace v1.47.0
 	go.opentelemetry.io/proto/otlp v1.11.1
 	go.uber.org/zap v1.28.0
-	golang.org/x/net v0.63.0
+	golang.org/x/net v0.64.0
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/yaml.v3 v3.0.1

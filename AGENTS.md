@@ -16,7 +16,7 @@ cd pipeline-ui && npm run test:ct && npm run test:e2e   # e2e proxies to a backe
 go run ./cmd/o11y-workbench --traces 3 --topology branching
 ```
 
-`make test` and `make build-pipeline-ui` wrap the commands above. `make serve` is containerized; use `./scripts/serve.sh` for the approved local start. Go 1.26.11+. Dashboard: vanilla JS (no HTMX). Pipeline UI: Svelte 5.
+`make test` and `make build-pipeline-ui` wrap the commands above. `make serve` is containerized; use `./scripts/serve.sh` for the approved local start. Go 1.26.12+. Dashboard: vanilla JS (no HTMX). Pipeline UI: Svelte 5.
 
 ## Read when needed
 
