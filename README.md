@@ -38,7 +38,7 @@ https://github.com/user-attachments/assets/11daae8b-9264-45f4-b803-7adb1b2e6ab2
 
 ## Quick Start
 
-Prerequisites: Go **1.26.11+** for the CLI; Node.js **22.22+** (or 24.15+, or 26+) and npm also required for the web UIs.
+Prerequisites: Go **1.26.12+** for the CLI; Node.js **22.22+** (or 24.15+, or 26+) and npm also required for the web UIs.
 
 ### CLI (traces only)
 

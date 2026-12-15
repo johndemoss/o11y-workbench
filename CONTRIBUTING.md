@@ -6,19 +6,19 @@ web workflows. Do not add flags to documentation without checking the actual hel
 
 ## Toolchain and reproducible checks
 
-Use Go **1.26.11** (the minimum in both modules), Node.js **22.22+**, npm, Python 3 and
+Use Go **1.26.12** (the minimum in all three modules), Node.js **22.22+**, npm, Python 3 and
 Git. Newer Go versions may require newer Staticcheck binaries. Install the tested
 check tools outside the source tree:
 
 ```bash
-GOTOOLCHAIN=go1.26.11 go install honnef.co/go/tools/cmd/staticcheck@v0.7.0
-GOTOOLCHAIN=go1.26.11 go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
-GOTOOLCHAIN=go1.26.11 go install github.com/zricethezav/gitleaks/v8@v8.24.3
+GOTOOLCHAIN=go1.26.12 go install honnef.co/go/tools/cmd/staticcheck@v0.7.0
+GOTOOLCHAIN=go1.26.12 go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+GOTOOLCHAIN=go1.26.12 go install github.com/zricethezav/gitleaks/v8@v8.24.3
 export PATH="$(go env GOPATH)/bin:$PATH"
 
 # Includes the nested OTTL worker module, formatting, tidy, vet, staticcheck,
 # build, race tests and reachable-vulnerability checks.
-GOTOOLCHAIN=go1.26.11 ./scripts/check-go.sh
+GOTOOLCHAIN=go1.26.12 ./scripts/check-go.sh
 ./scripts/check-secrets.sh
 ./scripts/check-publication.sh   # container image pins and loopback-only publishes
 

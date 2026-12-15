@@ -55,7 +55,7 @@ body:
       description: Operating system, Go and Node versions, and whether you ran the embedded UI or a container fixture.
       placeholder: |
         OS: Fedora 45
-        Go: 1.26.11
+        Go: 1.26.12
         Node: 22
         Started with: ./scripts/serve.sh
     validations:

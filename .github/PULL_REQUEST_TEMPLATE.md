@@ -8,7 +8,7 @@ shipped change.
 ## Verification
 
 List the commands you ran and their outcome (for example
-`GOTOOLCHAIN=go1.26.11 ./scripts/check-go.sh`, `cd pipeline-ui && npm test`,
+`GOTOOLCHAIN=go1.26.12 ./scripts/check-go.sh`, `cd pipeline-ui && npm test`,
 `npm run test:browser`). Say which checks you could not run and why.
 
 ## Checklist
