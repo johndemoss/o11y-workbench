@@ -77,6 +77,34 @@ async function expectTarget(locator, name, { width = 0, height = 44 } = {}) {
   if (width) expect(box.width, `${name} width`).toBeGreaterThanOrEqual(width);
 }
 
+test('the open YAML editor follows the theme without discarding undo history', async ({ page }) => {
+  await openTab(page, 'Graph');
+  await setTheme(page, 'light');
+  const show = page.getByRole('button', { name: 'Show YAML', exact: true });
+  if (await show.isVisible()) await show.click();
+
+  const editor = page.locator('#yaml-panel .cm-editor');
+  const gutter = editor.locator('.cm-gutters');
+  const content = editor.locator('.cm-content');
+  await expect(editor).toBeVisible();
+  await expectBackground(editor, 'rgb(242, 245, 251)', 'Light editor canvas');
+  await expectBackground(gutter, 'rgb(242, 245, 251)', 'Light line-number gutter');
+
+  await content.focus();
+  await page.keyboard.insertText('# Draft before switching theme\n');
+  await expect(content).toContainText('Draft before switching theme');
+
+  await setTheme(page, 'dark');
+  await expectBackground(editor, 'rgb(14, 15, 22)', 'Tokyo Night editor canvas');
+  await expectBackground(gutter, 'rgb(14, 15, 22)', 'Tokyo Night line-number gutter');
+  await expect(content).toContainText('Draft before switching theme');
+  await content.press('ControlOrMeta+z');
+  await expect(content).not.toContainText('Draft before switching theme');
+
+  await setTheme(page, 'light');
+  await expectBackground(editor, 'rgb(242, 245, 251)', 'Switching back updates the open editor');
+});
+
 for (const value of THEMES) {
   test(`${value}: the checked Quick chip is a selection and Execute is the only action fill`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: value });
