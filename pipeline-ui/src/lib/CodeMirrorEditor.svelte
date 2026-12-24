@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { EditorView, type ViewUpdate } from '@codemirror/view'
-  import { EditorState } from '@codemirror/state'
+  import { Compartment, EditorState } from '@codemirror/state'
   import { basicSetup } from 'codemirror'
   import { yaml } from '@codemirror/lang-yaml'
   import { tokyoNight } from '@uiw/codemirror-theme-tokyo-night'
@@ -18,6 +18,11 @@
   let editorEl: HTMLDivElement
   let view: EditorView
   let isDebounceEdit = false
+  const theme = new Compartment()
+
+  function syntaxTheme() {
+    return document.documentElement.dataset.wbTheme === 'dark' ? tokyoNight : []
+  }
 
   function createEditor() {
     const startState = EditorState.create({
@@ -25,34 +30,37 @@
       extensions: [
         basicSetup,
         yaml(),
-        tokyoNight,
+        theme.of(syntaxTheme()),
         yamlLinter,
         EditorView.updateListener.of((update: ViewUpdate) => {
           if (update.docChanged && !isDebounceEdit) {
             onchange?.(update.state.doc.toString())
           }
         }),
-        // The editor's theme is mounted before the Tokyo Night theme's, so the root and gutter
-        // backgrounds need the extra class to win; the line-number color and border stay the theme's.
+        // Keep surfaces on the workbench palette even when a syntax theme sets its own colors.
         EditorView.theme({
           '&.cm-editor': {
             height: '100%',
             fontSize: '12px',
-            backgroundColor: '#0e0f16',
+            color: 'var(--color-text)',
+            backgroundColor: 'var(--color-bg)',
           },
           '.cm-scroller': {
             overflow: 'auto',
             fontFamily: 'var(--font-mono)',
             lineHeight: '1.7',
           },
-          '.cm-content': {
-            caretColor: '#c0caf5',
+          '&.cm-editor .cm-cursor, &.cm-editor .cm-dropCursor': {
+            borderLeftColor: 'var(--color-text)',
           },
           '&.cm-editor .cm-gutters': {
-            backgroundColor: '#0e0f16',
+            color: 'var(--color-text-secondary)',
+            backgroundColor: 'var(--color-bg)',
+            borderColor: 'var(--color-border)',
           },
           '&.cm-focused': {
-            outline: 'none',
+            outline: '2px solid var(--focus)',
+            outlineOffset: '-2px',
           },
         }),
       ],
@@ -101,8 +109,13 @@
 
   onMount(() => {
     createEditor()
+    const observer = new MutationObserver(() => {
+      view.dispatch({ effects: theme.reconfigure(syntaxTheme()) })
+    })
+    observer.observe(document.documentElement, { attributeFilter: ['data-wb-theme'] })
     return () => {
-      view?.destroy()
+      observer.disconnect()
+      view.destroy()
     }
   })
 </script>
@@ -113,9 +126,9 @@
   .codemirror-editor {
     height: 100%;
     width: 100%;
-    border: 1px solid #262a3d;
+    border: 1px solid var(--color-border);
     border-radius: 0 0 var(--radius-md, 6px) var(--radius-md, 6px);
     overflow: hidden;
-    background: #0e0f16;
+    background: var(--color-bg);
   }
 </style>
