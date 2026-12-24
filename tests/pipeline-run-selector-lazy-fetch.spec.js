@@ -1,5 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
+test.use({ locale: 'en-US' });
+
 // The Prototyper's run selector lists runs on load but must not download a run's retained
 // payload (GET /api/runs/{id}, potentially megabytes) until Execute needs it. A run's detail
 // request is only acceptable as part of an Execute.
@@ -77,4 +79,28 @@ test('the run selector downloads a run payload only when Execute needs it', asyn
   await expect(page.locator('.results-view')).toContainText(runId);
   await expect.poll(() => details.length, 'Execute on Graph fetches the payload once more').toBe(2);
   expect(details).toEqual([`/api/runs/${runId}`, `/api/runs/${runId}`]);
+});
+
+test('changing runs shows the dropped total and the right retention budget', async ({ page }) => {
+  await page.route('**/api/runs', (route) => route.fulfill({ json: [
+    { id: 'run-generated', status: 'completed', span_count: 12, capture_truncated: true, capture_dropped: 1234, capture_limit_bytes: 12582912 },
+    { id: 'run-tap', status: 'completed', span_count: 6, source: 'remotetap', capture_truncated: true, capture_dropped: 1, capture_limit_bytes: 8388608 },
+    { id: 'run-complete', status: 'completed', span_count: 2, capture_truncated: false, capture_dropped: 0, capture_limit_bytes: 12582912 },
+  ] }));
+  await page.goto('/pipeline/');
+  await page.getByRole('navigation', { name: 'Pipeline views' }).getByRole('button', { name: 'Quick', exact: true }).click();
+  const run = page.getByRole('combobox', { name: 'Run', exact: true });
+  const warning = page.getByRole('status').filter({ hasText: 'Capture truncated' });
+
+  await expect(run).toHaveValue('run-generated');
+  await expect(warning).toContainText('1,234 items not retained');
+  await expect(warning).toContainText('12,582,912 bytes total across separate signal limits');
+
+  await run.selectOption('run-tap');
+  await expect(warning).toContainText('1 item not retained');
+  await expect(warning).toContainText('8,388,608 bytes shared across signals');
+  await expect(warning).toContainText('retained capture only');
+
+  await run.selectOption('run-complete');
+  await expect(warning).toHaveCount(0);
 });

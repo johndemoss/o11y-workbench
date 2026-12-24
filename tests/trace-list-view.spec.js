@@ -1,5 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
+test.use({ locale: 'en-US' });
+
 // Two traces, the healthy one first in the payload so the list order proves
 // failed-first rather than payload or start-time order: 0b… spans two services and
 // has two roots (orphan.worker's parent is not in the capture), a negative duration,
@@ -68,10 +70,11 @@ const ODD_OTLP = {
   ]
 };
 
-async function importOtlp(page, payload) {
+async function importOtlp(page, payload, beforeReload) {
   const response = await page.request.post('/api/runs/import', { data: payload });
   expect(response.ok()).toBeTruthy();
   const { id } = await response.json();
+  await beforeReload?.(id);
   await page.reload();
   await expect(page.locator(`.run-card.completed[data-run-id="${id}"]`)).toBeVisible();
   return id;
@@ -651,22 +654,38 @@ test.describe('Traces tab: trace list and trace waterfall', () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test('notes when retention truncated the run, in the summary and beside the list', async ({ page }) => {
-    await page.goto('/');
-    const id = await importOtlp(page, ODD_OTLP);
-    const { detail } = await openTracesTab(page, id);
-    const summaryError = detail.locator('#detail-content > .error');
-    await expect(summaryError).toHaveCount(0);
-    // The API reports one dropped total across signals; render the detail with one.
-    await page.evaluate((id) => {
-      const r = runs[id];
-      r.capture_truncated = true;
-      r.capture_dropped = 1234;
-      lastDetailKey = '';
-      renderDetail(r);
-    }, id);
-    await expect(detail.locator('.trace-note')).toHaveText('Capture truncated: 1234 items were not retained, so these counts cover the retained spans only.');
-    await expect(summaryError).toContainText('Capture truncated: 1234 items not retained');
-    await expect(detail.locator('tr.trace-row')).toHaveCount(2);
-  });
+  for (const capture of [
+    { name: 'generated', source: '', dropped: 1234, items: '1,234 items', bytes: 12582912, budget: '12,582,912 bytes total across separate signal limits' },
+    { name: 'Remote TAP', source: 'remotetap', dropped: 1, items: '1 item', bytes: 8388608, budget: '8,388,608 bytes shared across signals' },
+  ]) {
+    test(`shows the dropped count and retention budget for a truncated ${capture.name} capture`, async ({ page }) => {
+      await page.goto('/');
+      const id = await importOtlp(page, ODD_OTLP, (runId) => page.route(
+        (url) => url.pathname === '/api/runs' || url.pathname === `/api/runs/${runId}`,
+        async (route) => {
+          const response = await route.fetch();
+          const payload = await response.json();
+          const withRetention = (run) => run.id !== runId ? run : {
+            ...run,
+            source: capture.source,
+            output: capture.source === 'remotetap' ? '' : 'file',
+            capture_truncated: true,
+            capture_dropped: capture.dropped,
+            capture_limit_bytes: capture.bytes,
+          };
+          const json = payload.runs
+            ? { ...payload, runs: payload.runs.map(withRetention) }
+            : withRetention(payload);
+          await route.fulfill({ response, json });
+        },
+      ));
+      const { detail } = await openTracesTab(page, id);
+      const summary = detail.locator('#detail-content > .error');
+      await expect(summary).toContainText(`${capture.items} not retained`);
+      await expect(summary).toContainText(capture.budget);
+      await expect(summary).toContainText('retained capture only');
+      await expect(detail.locator('.trace-note')).toContainText(`${capture.items} not retained`);
+      await expect(detail.locator('tr.trace-row')).toHaveCount(2);
+    });
+  }
 });

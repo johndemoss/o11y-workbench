@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import type { PipelineResult, SignalType, Run } from './types'
-  import { formatCaptureDropped } from './types'
   import { withCollectorVersion } from './collector-version'
 
 
@@ -181,8 +180,11 @@
   </div>
   {#if selectedRun?.capture_truncated}
     <div class="error" role="status">
-      Capture truncated: {formatCaptureDropped(selectedRun.capture_dropped) || '0 items'} not retained
-      {#if selectedRun.capture_limit_bytes} (per-signal limit {selectedRun.capture_limit_bytes} bytes){/if}.
+      Capture truncated: {selectedRun.capture_dropped.toLocaleString()}
+      {selectedRun.capture_dropped === 1 ? 'item' : 'items'} not retained
+      {#if selectedRun.capture_limit_bytes}
+        ({selectedRun.capture_limit_bytes.toLocaleString()} bytes {selectedRun.source === 'remotetap' ? 'shared across signals' : 'total across separate signal limits'})
+      {/if}.
       Comparisons use retained capture only.
     </div>
   {/if}
