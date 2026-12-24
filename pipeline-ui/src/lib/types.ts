@@ -80,29 +80,15 @@ export interface PipelineResult {
 // ─── Multi-signal types ──────────────────────────────────────────
 export type SignalType = 'traces' | 'logs' | 'metrics'
 
-export interface CaptureDroppedCounts {
-  traces?: number
-  logs?: number
-  metrics?: number
-}
-
-export function formatCaptureDropped(dropped: CaptureDroppedCounts | undefined): string {
-  if (dropped === undefined) return ''
-  const parts: string[] = []
-  if ((dropped.traces ?? 0) > 0) parts.push(`${dropped.traces} spans`)
-  if ((dropped.logs ?? 0) > 0) parts.push(`${dropped.logs} log records`)
-  if ((dropped.metrics ?? 0) > 0) parts.push(`${dropped.metrics} data points`)
-  return parts.join(', ')
-}
-
 export interface Run {
   id: string
   status: 'pending' | 'running' | 'paused' | 'stopping' | 'completed' | 'failed' | 'stopped' | 'streaming'
   span_count: number
   format?: 'json' | 'protobuf'
-  capture_truncated?: boolean
-  capture_dropped?: CaptureDroppedCounts
-  capture_limit_bytes?: number
+  source?: string
+  capture_truncated: boolean
+  capture_dropped: number
+  capture_limit_bytes: number
   has_trace_data?: boolean
   has_log_data?: boolean
   has_metric_data?: boolean

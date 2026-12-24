@@ -1589,7 +1589,7 @@ function renderTraceList(r, traces, view) {
   let html = '<div class="trace-toolbar"><p class="capture-context">' + summary + '</p>' +
     '<label class="trace-filter"><input type="checkbox" data-trace-action="errors-only" data-focus-key="errors-only"' + (view.errorsOnly ? ' checked' : '') + '> Errors only</label></div>';
   if (r.capture_truncated) {
-    html += '<p class="capture-context trace-note">Capture truncated: ' + escapeHtml(formatCaptureDropped(r.capture_dropped)) + ' were not retained, so these counts cover the retained spans only.</p>';
+    html += '<p class="capture-context trace-note">Capture truncated: ' + escapeHtml(formatCaptureDropped(r.capture_dropped)) + ' not retained. These counts cover retained spans only.</p>';
   }
   if (shown.length > limit) {
     html += '<p class="capture-context trace-note">Showing the first ' + limit + ' of ' + shown.length + ' traces; traces with errors sort first.</p>';
@@ -1816,20 +1816,15 @@ function handleTraceAction(action, el) {
 }
 
 function formatCaptureDropped(dropped) {
-  // The API reports one total across signals (int64).
-  if (typeof dropped === 'number') return dropped + ' items';
-  if (dropped == null || typeof dropped !== 'object' || Array.isArray(dropped)) return '';
-  var parts = [];
-  if (dropped.traces) parts.push(dropped.traces + ' spans');
-  if (dropped.logs) parts.push(dropped.logs + ' log records');
-  if (dropped.metrics) parts.push(dropped.metrics + ' data points');
-  return parts.join(', ');
+  return dropped.toLocaleString() + (dropped === 1 ? ' item' : ' items');
 }
 
 function captureTruncationMessage(r) {
-  var dropped = formatCaptureDropped(r.capture_dropped) || '0 items';
-  var limit = r.capture_limit_bytes || 0;
-  return 'Capture truncated: ' + dropped + ' not retained (per-signal limit ' + limit + ' bytes). Summaries show retained capture only.';
+  const limit = r.capture_limit_bytes
+    ? ' (' + r.capture_limit_bytes.toLocaleString() + ' bytes ' +
+      (r.source === 'remotetap' ? 'shared across signals' : 'total across separate signal limits') + ')'
+    : '';
+  return 'Capture truncated: ' + formatCaptureDropped(r.capture_dropped) + ' not retained' + limit + '. Summaries show retained capture only.';
 }
 
 function appendCaptureWarning(el, r) {
